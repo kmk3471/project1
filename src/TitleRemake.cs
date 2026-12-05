@@ -430,6 +430,7 @@ namespace LobotomyUIRemake
                     titleCanvasObj.AddComponent<TitleOptionRetryBehaviour>();
                 }
                 HideButtonAreaBlackFrames(titleCanvasObj.transform);
+                ReplaceTitleLogoText(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
                 LogTitleLogoDiagnostics(titleCanvasObj.transform);
 
@@ -978,6 +979,109 @@ namespace LobotomyUIRemake
             ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3})",
                 txt.text.Trim(), pngName, plateTex.width, plateTex.height));
             return true;
+        }
+
+        private static void ReplaceTitleLogoText(Transform canvasTransform)
+        {
+            Transform logoAnim = canvasTransform.Find("InnerLayer/LogoAnim");
+            if (logoAnim == null)
+            {
+                ModLogger.Warn("TitleCanvas/InnerLayer/LogoAnim을 찾지 못했습니다.");
+                return;
+            }
+
+            Texture2D logoTextTex;
+            if (!UIReplacer.TryGetCustomTexture("TitleLogoText", out logoTextTex) || logoTextTex == null)
+            {
+                ModLogger.Info("CustomUI/TitleLogoText.png가 없어 타이틀 문구 교체를 건너뜁니다.");
+                return;
+            }
+
+            Text titleText = null;
+            Text lowerText = null;
+            Text[] texts = logoAnim.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < texts.Length; i++)
+            {
+                Text tx = texts[i];
+                if (tx == null) continue;
+                string content = tx.text != null ? tx.text.ToUpperInvariant() : string.Empty;
+                if (content.Contains("LOBOTOMY CORPORATION") || string.Equals(tx.gameObject.name, "Title", StringComparison.OrdinalIgnoreCase))
+                {
+                    titleText = tx;
+                }
+                else if (content.Contains("FACE THE FEAR") || string.Equals(tx.gameObject.name, "LowerText", StringComparison.OrdinalIgnoreCase))
+                {
+                    lowerText = tx;
+                }
+            }
+
+            if (titleText == null)
+            {
+                ModLogger.Warn("LogoAnim 하위에서 LOBOTOMY CORPORATION Text를 찾지 못했습니다.");
+                return;
+            }
+
+            Transform container = titleText.transform.parent != null ? titleText.transform.parent : logoAnim;
+            if (container.Find("LobotomyUIRemake_TitleLogoText") != null)
+            {
+                return;
+            }
+
+            titleText.enabled = false;
+            if (lowerText != null)
+            {
+                lowerText.enabled = false;
+            }
+
+            RectTransform titleRect = titleText.GetComponent<RectTransform>();
+            RectTransform lowerRect = lowerText != null ? lowerText.GetComponent<RectTransform>() : null;
+
+            GameObject imgObj = new GameObject(
+                "LobotomyUIRemake_TitleLogoText",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            imgObj.transform.SetParent(container, false);
+            imgObj.transform.SetSiblingIndex(titleText.transform.GetSiblingIndex());
+
+            RectTransform imgRect = imgObj.GetComponent<RectTransform>();
+            if (titleRect != null)
+            {
+                imgRect.anchorMin = titleRect.anchorMin;
+                imgRect.anchorMax = titleRect.anchorMax;
+                imgRect.pivot = titleRect.pivot;
+                imgRect.localRotation = titleRect.localRotation;
+                imgRect.localScale = titleRect.localScale;
+
+                float posY = lowerRect != null
+                    ? (titleRect.anchoredPosition.y + lowerRect.anchoredPosition.y) * 0.5f
+                    : titleRect.anchoredPosition.y;
+                imgRect.anchoredPosition = new Vector2(titleRect.anchoredPosition.x, posY);
+
+                float refWidth = titleRect.rect.width > 10f ? titleRect.rect.width : titleRect.sizeDelta.x;
+                float targetWidth = Mathf.Clamp(refWidth, 460f, 680f);
+                float aspect = logoTextTex.width > 0 ? (float)logoTextTex.height / (float)logoTextTex.width : 0.25f;
+                imgRect.sizeDelta = new Vector2(targetWidth, targetWidth * aspect);
+            }
+            else
+            {
+                imgRect.sizeDelta = new Vector2(540f, 135f);
+            }
+
+            Image img = imgObj.GetComponent<Image>();
+            Sprite sp = Sprite.Create(
+                logoTextTex,
+                new Rect(0f, 0f, logoTextTex.width, logoTextTex.height),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            sp.name = "TitleLogoText_Runtime";
+            img.sprite = sp;
+            img.preserveAspect = true;
+            img.raycastTarget = false;
+
+            ModLogger.Info(string.Format(
+                "타이틀 문구 PNG 교체 완료: TitleLogoText.png ({0}x{1}) -> parent={2}, pos={3}, size={4}",
+                logoTextTex.width, logoTextTex.height, container.name, imgRect.anchoredPosition, imgRect.sizeDelta));
         }
 
         private static void TintGadgetIcons(Transform canvasTransform)
