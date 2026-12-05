@@ -33,6 +33,11 @@ namespace LobotomyUIRemake
             get { return _modDir; }
         }
 
+        public static ModConfig Config
+        {
+            get { return _config; }
+        }
+
         public static void Initialize(string modDir, ModConfig config)
         {
             _modDir = modDir;

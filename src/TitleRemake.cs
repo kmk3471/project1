@@ -1044,6 +1044,11 @@ namespace LobotomyUIRemake
             imgObj.transform.SetParent(container, false);
             imgObj.transform.SetSiblingIndex(titleText.transform.GetSiblingIndex());
 
+            ModConfig cfg = UIReplacer.Config;
+            float offsetX = cfg != null ? cfg.TitleTextOffsetX : -50f;
+            float offsetY = cfg != null ? cfg.TitleTextOffsetY : 15f;
+            float textScale = cfg != null && cfg.TitleTextScale > 0.05f ? cfg.TitleTextScale : 1.0f;
+
             RectTransform imgRect = imgObj.GetComponent<RectTransform>();
             if (titleRect != null)
             {
@@ -1051,12 +1056,12 @@ namespace LobotomyUIRemake
                 imgRect.anchorMax = titleRect.anchorMax;
                 imgRect.pivot = titleRect.pivot;
                 imgRect.localRotation = titleRect.localRotation;
-                imgRect.localScale = titleRect.localScale;
+                imgRect.localScale = titleRect.localScale * textScale;
 
                 float posY = lowerRect != null
                     ? (titleRect.anchoredPosition.y + lowerRect.anchoredPosition.y) * 0.5f
                     : titleRect.anchoredPosition.y;
-                imgRect.anchoredPosition = new Vector2(titleRect.anchoredPosition.x, posY);
+                imgRect.anchoredPosition = new Vector2(titleRect.anchoredPosition.x + offsetX, posY + offsetY);
 
                 float refWidth = titleRect.rect.width > 10f ? titleRect.rect.width : titleRect.sizeDelta.x;
                 float targetWidth = Mathf.Clamp(refWidth, 460f, 680f);
@@ -1065,6 +1070,8 @@ namespace LobotomyUIRemake
             }
             else
             {
+                imgRect.anchoredPosition = new Vector2(offsetX, offsetY);
+                imgRect.localScale = new Vector3(textScale, textScale, 1f);
                 imgRect.sizeDelta = new Vector2(540f, 135f);
             }
 

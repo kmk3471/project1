@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
@@ -10,12 +11,18 @@ namespace LobotomyUIRemake
         public bool DumpSpriteNames { get; set; }
         public bool ExportReferenceSprites { get; set; }
         public HashSet<string> ExportSpriteNames { get; private set; }
+        public float TitleTextOffsetX { get; set; }
+        public float TitleTextOffsetY { get; set; }
+        public float TitleTextScale { get; set; }
 
         public ModConfig()
         {
             DumpSpriteNames = false;
             ExportReferenceSprites = false;
             ExportSpriteNames = new HashSet<string>(StringComparer.Ordinal);
+            TitleTextOffsetX = -50f;
+            TitleTextOffsetY = 15f;
+            TitleTextScale = 1.0f;
         }
 
         public static ModConfig Load(string modDir)
@@ -78,11 +85,36 @@ namespace LobotomyUIRemake
                             }
                         }
                     }
+                    else if (string.Equals(key, "TitleTextOffsetX", StringComparison.OrdinalIgnoreCase))
+                    {
+                        float parsed;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                        {
+                            config.TitleTextOffsetX = parsed;
+                        }
+                    }
+                    else if (string.Equals(key, "TitleTextOffsetY", StringComparison.OrdinalIgnoreCase))
+                    {
+                        float parsed;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                        {
+                            config.TitleTextOffsetY = parsed;
+                        }
+                    }
+                    else if (string.Equals(key, "TitleTextScale", StringComparison.OrdinalIgnoreCase))
+                    {
+                        float parsed;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && parsed > 0.05f)
+                        {
+                            config.TitleTextScale = parsed;
+                        }
+                    }
                 }
 
                 ModLogger.Info(string.Format(
-                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개",
-                    config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count));
+                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개, TitleTextOffset=({3},{4}), Scale={5}",
+                    config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
+                    config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale));
             }
             catch (Exception ex)
             {
