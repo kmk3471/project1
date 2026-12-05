@@ -344,12 +344,14 @@ namespace LobotomyUIRemake
 
             try
             {
-                rt = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.Default, RenderTextureReadWrite.Default);
+                rt = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
                 Graphics.Blit(srcTex, rt);
                 RenderTexture.active = rt;
 
+                int readY = Mathf.Clamp(srcTex.height - ry - rh, 0, srcTex.height - rh);
+
                 outTex = new Texture2D(rw, rh, TextureFormat.RGBA32, false);
-                outTex.ReadPixels(new Rect(rx, ry, rw, rh), 0, 0);
+                outTex.ReadPixels(new Rect(rx, readY, rw, rh), 0, 0);
                 outTex.Apply();
 
                 byte[] pngBytes = ImageConversion.EncodeToPNG(outTex);
