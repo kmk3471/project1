@@ -32,98 +32,35 @@ namespace LobotomyUIRemake
         }
     }
 
-    public class TitleButtonStyleBehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public class TitleButtonPlateBehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
         private Button _button;
         private EventColorSetting _eventColorSetting;
-        private Image _bgImage;
-        private Image _accentImage;
-        private Text _targetText;
-        private Shadow _shadow;
-        private Outline _outline;
-        private RectTransform _textRect;
-        private Vector2 _baseTextPos;
+        private Image _plateImage;
+        private RectTransform _plateRect;
+        private Vector2 _basePos;
         private bool _isHovered;
         private float _hoverWeight;
         private bool _wasInitiallyDisabled;
 
-        private static readonly Color BgColor = new Color(0.039f, 0.055f, 0.071f, 1f);        // #0A0E12
-        private static readonly Color AccentColor = new Color(0.851f, 0.169f, 0.169f, 1f);    // #D92B2B
-        private static readonly Color ActiveTextNormal = new Color(0.949f, 0.937f, 0.894f, 1f); // #F2EFE4
-        private static readonly Color ActiveTextHover = Color.white;                            // #FFFFFF
-        private static readonly Color DisabledTextColor = new Color(0.478f, 0.510f, 0.533f, 1f); // #7A8288
-        private static readonly Color ShadowNormal = new Color(0f, 0f, 0f, 0.85f);
-        private static readonly Color ShadowHoverRed = new Color(0.851f, 0.169f, 0.169f, 0.75f);
-        private static readonly Color OutlineDark = new Color(0f, 0f, 0f, 0.75f);
+        private static readonly Color ActiveNormalColor = new Color(0.875f, 0.875f, 0.875f, 1f); // #DFDFDF
+        private static readonly Color ActiveHoverColor = Color.white;                           // #FFFFFF
+        private static readonly Color DisabledColor = new Color(0.400f, 0.400f, 0.400f, 0.65f); // #666666, a=0.65
 
-        public void Initialize(Text targetText, Button button, EventColorSetting ecs, Image bgImage, Image accentImage)
+        public void Initialize(Image plateImage, Button button, EventColorSetting ecs, bool initiallyDisabled)
         {
-            _targetText = targetText;
+            _plateImage = plateImage;
+            _plateRect = plateImage != null ? plateImage.GetComponent<RectTransform>() : null;
             _button = button;
             _eventColorSetting = ecs;
-            _bgImage = bgImage;
-            _accentImage = accentImage;
+            _wasInitiallyDisabled = initiallyDisabled;
 
-            if (_button != null)
+            if (_plateRect != null)
             {
-                ColorBlock cb = _button.colors;
-                cb.normalColor = Color.white;
-                cb.highlightedColor = Color.white;
-                cb.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
-                cb.disabledColor = new Color(0.55f, 0.58f, 0.60f, 1f);
-                _button.colors = cb;
-            }
-
-            if (_eventColorSetting != null)
-            {
-                _eventColorSetting.defaultColor = ActiveTextNormal;
-                _eventColorSetting.overlayColor = ActiveTextHover;
-                _eventColorSetting.clickColor = ActiveTextHover;
-                _eventColorSetting.disabledColor = DisabledTextColor;
-            }
-
-            if (_targetText != null)
-            {
-                Color c = _targetText.color;
-                // 원래 회색 비활성 상태였는지 초기 판별
-                _wasInitiallyDisabled = !IsDarkBlack(c) && IsMidGray(c);
-
-                _textRect = _targetText.GetComponent<RectTransform>();
-                if (_textRect != null)
-                {
-                    _baseTextPos = _textRect.anchoredPosition;
-                }
-
-                _outline = _targetText.GetComponent<Outline>();
-                if (_outline == null)
-                {
-                    _outline = _targetText.gameObject.AddComponent<Outline>();
-                }
-                _outline.effectColor = OutlineDark;
-                _outline.effectDistance = new Vector2(1f, -1f);
-
-                _shadow = _targetText.GetComponent<Shadow>();
-                if (_shadow == null)
-                {
-                    _shadow = _targetText.gameObject.AddComponent<Shadow>();
-                }
-                _shadow.effectColor = ShadowNormal;
-                _shadow.effectDistance = new Vector2(1.5f, -1.5f);
+                _basePos = _plateRect.anchoredPosition;
             }
 
             ApplyVisuals(0f);
-        }
-
-        private static bool IsDarkBlack(Color c)
-        {
-            return c.r < 0.2f && c.g < 0.2f && c.b < 0.2f;
-        }
-
-        private static bool IsMidGray(Color c)
-        {
-            return c.r >= 0.2f && c.r < 0.72f &&
-                   Mathf.Abs(c.r - c.g) < 0.08f &&
-                   Mathf.Abs(c.g - c.b) < 0.08f;
         }
 
         public void OnPointerEnter(PointerEventData eventData)
@@ -145,16 +82,12 @@ namespace LobotomyUIRemake
 
         private void Update()
         {
-            float target = _isHovered ? 1f : 0f;
+            float target = (_isHovered && IsInteractable()) ? 1f : 0f;
             if (Mathf.Abs(_hoverWeight - target) > 0.001f)
             {
                 _hoverWeight = Mathf.MoveTowards(_hoverWeight, target, Time.unscaledDeltaTime * 8f);
+                ApplyVisuals(_hoverWeight);
             }
-        }
-
-        private void LateUpdate()
-        {
-            ApplyVisuals(_hoverWeight);
         }
 
         private bool IsInteractable()
@@ -167,47 +100,26 @@ namespace LobotomyUIRemake
 
         private void ApplyVisuals(float w)
         {
+            if (_plateImage == null) return;
+
             bool interactable = IsInteractable();
-
-            if (_bgImage != null)
+            if (!interactable)
             {
-                float bgAlpha = interactable ? Mathf.Lerp(0.38f, 0.75f, w) : Mathf.Lerp(0.25f, 0.32f, w);
-                _bgImage.color = new Color(BgColor.r, BgColor.g, BgColor.b, bgAlpha);
+                _plateImage.color = DisabledColor;
+                if (_plateRect != null)
+                {
+                    _plateRect.anchoredPosition = _basePos;
+                    _plateRect.localScale = Vector3.one;
+                }
+                return;
             }
 
-            if (_accentImage != null)
+            _plateImage.color = Color.Lerp(ActiveNormalColor, ActiveHoverColor, w);
+            if (_plateRect != null)
             {
-                float accentAlpha = interactable ? w : 0f;
-                _accentImage.color = new Color(AccentColor.r, AccentColor.g, AccentColor.b, accentAlpha);
-            }
-
-            if (_targetText == null) return;
-
-            float origAlpha = _targetText.color.a;
-            if (origAlpha < 0.05f) return;
-
-            Color targetColor = interactable
-                ? Color.Lerp(ActiveTextNormal, ActiveTextHover, w)
-                : DisabledTextColor;
-            targetColor.a = interactable ? 1f : origAlpha;
-
-            _targetText.color = targetColor;
-            if (_targetText.canvasRenderer != null)
-            {
-                _targetText.canvasRenderer.SetColor(targetColor);
-            }
-
-            if (_shadow != null)
-            {
-                _shadow.effectColor = interactable
-                    ? Color.Lerp(ShadowNormal, ShadowHoverRed, w)
-                    : ShadowNormal;
-            }
-
-            if (_textRect != null)
-            {
-                float offsetX = interactable ? (w * 9f) : 0f;
-                _textRect.anchoredPosition = _baseTextPos + new Vector2(offsetX, 0f);
+                _plateRect.anchoredPosition = _basePos + new Vector2(w * 10f, 0f);
+                float s = Mathf.Lerp(1f, 1.04f, w);
+                _plateRect.localScale = new Vector3(s, s, 1f);
             }
         }
     }
@@ -217,11 +129,24 @@ namespace LobotomyUIRemake
         private const string BgObjectName = "LobotomyUIRemake_TitleBackground";
         private const string ScrimObjectName = "LobotomyUIRemake_TitleScrim";
 
-        private static readonly string[] MenuKeywords = new string[]
-        {
-            "TUTORIAL", "FIRST DAY", "NEW GAME", "CONTINUE", "CHALLENGE MODE", "OPTION", "EXIT",
-            "튜토리얼", "새로 시작", "이어하기", "도전 모드", "옵션", "나가기", "게임 종료"
-        };
+        private static readonly Dictionary<string, string> MenuPngMap =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "TUTORIAL", "Btn_Tutorial" },
+                { "튜토리얼", "Btn_Tutorial" },
+                { "FIRST DAY", "Btn_FirstDay" },
+                { "NEW GAME", "Btn_FirstDay" },
+                { "새로 시작", "Btn_FirstDay" },
+                { "CONTINUE", "Btn_Continue" },
+                { "이어하기", "Btn_Continue" },
+                { "CHALLENGE MODE", "Btn_Challenge" },
+                { "도전 모드", "Btn_Challenge" },
+                { "OPTION", "Btn_Option" },
+                { "옵션", "Btn_Option" },
+                { "EXIT", "Btn_Exit" },
+                { "나가기", "Btn_Exit" },
+                { "게임 종료", "Btn_Exit" }
+            };
 
         public static void Apply(Scene scene)
         {
@@ -229,13 +154,6 @@ namespace LobotomyUIRemake
             {
                 if (!scene.IsValid() || !string.Equals(scene.name, "NewTitleScene", StringComparison.Ordinal))
                 {
-                    return;
-                }
-
-                Texture2D bgTex;
-                if (!UIReplacer.TryGetCustomTexture("TitleBackground", out bgTex) || bgTex == null)
-                {
-                    ModLogger.Info("CustomUI/TitleBackground.png가 없어 타이틀 배경 리메이크를 건너뜁니다.");
                     return;
                 }
 
@@ -249,23 +167,24 @@ namespace LobotomyUIRemake
                 Transform innerLayer = titleCanvasObj.transform.Find("InnerLayer");
                 Transform bgParent = innerLayer != null ? innerLayer : titleCanvasObj.transform;
 
-                if (bgParent.Find(BgObjectName) != null)
+                Texture2D bgTex;
+                if (bgParent.Find(BgObjectName) == null &&
+                    UIReplacer.TryGetCustomTexture("TitleBackground", out bgTex) && bgTex != null)
                 {
-                    return;
+                    CreateImageBackgroundLayer(bgParent, bgTex);
+                    CreateGradientScrim(bgParent);
+                    HideFlatBackgroundImages(titleCanvasObj.transform);
+
+                    if (Camera.main != null)
+                    {
+                        Camera.main.backgroundColor = new Color(0.03f, 0.04f, 0.06f, 1f);
+                    }
                 }
 
-                CreateImageBackgroundLayer(bgParent, bgTex);
-                CreateGradientScrim(bgParent);
-                HideFlatBackgroundImages(titleCanvasObj.transform);
-                StyleMenuItems(titleCanvasObj.transform);
+                ReplaceMenuButtonsWithPlates(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
 
-                if (Camera.main != null)
-                {
-                    Camera.main.backgroundColor = new Color(0.03f, 0.04f, 0.06f, 1f);
-                }
-
-                ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료! (parent=" + bgParent.name + ")");
+                ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료!");
             }
             catch (Exception ex)
             {
@@ -399,151 +318,76 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void StyleMenuItems(Transform canvasTransform)
+        private static void ReplaceMenuButtonsWithPlates(Transform canvasTransform)
         {
-            Transform buttonArea = canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea");
-            HashSet<int> styledTextIds = new HashSet<int>();
-            int styledCount = 0;
-
-            if (buttonArea != null)
-            {
-                Text[] areaTexts = buttonArea.GetComponentsInChildren<Text>(true);
-                for (int i = 0; i < areaTexts.Length; i++)
-                {
-                    Text txt = areaTexts[i];
-                    if (txt == null || styledTextIds.Contains(txt.GetInstanceID())) continue;
-                    // DAY 숫자 표시 등 비버튼 텍스트는 제외하고 EventTrigger/EventColorSetting/Button 또는 메뉴 키워드 대상
-                    if (IsMenuTextCandidate(txt, true))
-                    {
-                        AttachStyleToMenuText(txt);
-                        styledTextIds.Add(txt.GetInstanceID());
-                        styledCount++;
-                    }
-                }
-            }
-
-            // ButtonArea 바깥에 배치된 메뉴 텍스트가 있을 경우를 대비해 TitleCanvas 전체도 보완 스캔
             Text[] allTexts = canvasTransform.GetComponentsInChildren<Text>(true);
+            int replacedCount = 0;
+
             for (int i = 0; i < allTexts.Length; i++)
             {
                 Text txt = allTexts[i];
-                if (txt == null || styledTextIds.Contains(txt.GetInstanceID())) continue;
-                if (IsMenuTextCandidate(txt, false))
-                {
-                    AttachStyleToMenuText(txt);
-                    styledTextIds.Add(txt.GetInstanceID());
-                    styledCount++;
-                }
+                if (txt == null) continue;
+
+                string label = txt.text != null ? txt.text.Trim() : string.Empty;
+                string pngName;
+                if (!MenuPngMap.TryGetValue(label, out pngName)) continue;
+
+                Texture2D plateTex;
+                if (!UIReplacer.TryGetCustomTexture(pngName, out plateTex) || plateTex == null) continue;
+
+                EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
+                EventColorSetting ecs = txt.GetComponentInParent<EventColorSetting>();
+                Button btn = txt.GetComponentInParent<Button>();
+
+                GameObject hostObj = txt.gameObject;
+                if (btn != null) hostObj = btn.gameObject;
+                else if (trigger != null) hostObj = trigger.gameObject;
+                else if (ecs != null) hostObj = ecs.gameObject;
+
+                if (hostObj.GetComponent<TitleButtonPlateBehaviour>() != null) continue;
+
+                Color c = txt.color;
+                bool initiallyDisabled = c.r >= 0.2f && c.r < 0.72f &&
+                                         Mathf.Abs(c.r - c.g) < 0.08f &&
+                                         Mathf.Abs(c.g - c.b) < 0.08f;
+
+                // 클릭/이벤트 기능은 유지하고 기본 Text 표시만 숨김
+                txt.enabled = false;
+
+                GameObject plateObj = new GameObject(
+                    "LobotomyUIRemake_" + pngName,
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image));
+                plateObj.transform.SetParent(hostObj.transform, false);
+
+                RectTransform plateRect = plateObj.GetComponent<RectTransform>();
+                plateRect.anchorMin = new Vector2(0f, 0.5f);
+                plateRect.anchorMax = new Vector2(0f, 0.5f);
+                plateRect.pivot = new Vector2(0f, 0.5f);
+                plateRect.anchoredPosition = Vector2.zero;
+                plateRect.sizeDelta = new Vector2(250f, 60f);
+
+                Image plateImg = plateObj.GetComponent<Image>();
+                Sprite plateSprite = Sprite.Create(
+                    plateTex,
+                    new Rect(0f, 0f, plateTex.width, plateTex.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+                plateSprite.name = pngName + "_Runtime";
+                plateImg.sprite = plateSprite;
+                plateImg.preserveAspect = true;
+                plateImg.raycastTarget = true;
+
+                TitleButtonPlateBehaviour behaviour = hostObj.AddComponent<TitleButtonPlateBehaviour>();
+                behaviour.Initialize(plateImg, btn, ecs, initiallyDisabled);
+
+                replacedCount++;
+                ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3}, disabled={4})",
+                    label, pngName, plateTex.width, plateTex.height, initiallyDisabled));
             }
 
-            ModLogger.Info(string.Format("메뉴 버튼 터미널 스타일 및 호버 연출 적용 완료: {0}개 항목", styledCount));
-        }
-
-        private static bool IsMenuTextCandidate(Text txt, bool insideButtonArea)
-        {
-            if (txt == null) return false;
-            string label = txt.text != null ? txt.text.Trim() : string.Empty;
-
-            if (IsMatchingKeyword(label)) return true;
-            if (!insideButtonArea) return false;
-
-            return txt.GetComponentInParent<EventTrigger>() != null ||
-                   txt.GetComponentInParent<EventColorSetting>() != null ||
-                   txt.GetComponentInParent<Button>() != null;
-        }
-
-        private static bool IsMatchingKeyword(string label)
-        {
-            if (string.IsNullOrEmpty(label)) return false;
-            string upper = label.ToUpperInvariant();
-            for (int i = 0; i < MenuKeywords.Length; i++)
-            {
-                if (upper == MenuKeywords[i] || upper.Contains(MenuKeywords[i]))
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private static void AttachStyleToMenuText(Text txt)
-        {
-            EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
-            EventColorSetting ecs = txt.GetComponentInParent<EventColorSetting>();
-            Button btn = txt.GetComponentInParent<Button>();
-
-            GameObject hostObj = txt.gameObject;
-            if (btn != null) hostObj = btn.gameObject;
-            else if (trigger != null) hostObj = trigger.gameObject;
-            else if (ecs != null) hostObj = ecs.gameObject;
-
-            if (hostObj.GetComponent<TitleButtonStyleBehaviour>() != null) return;
-
-            RectTransform refRect = txt.GetComponent<RectTransform>();
-            float barWidth = refRect != null ? Mathf.Max(260f, refRect.rect.width + 28f) : 260f;
-            float barHeight = refRect != null ? Mathf.Max(38f, refRect.rect.height + 10f) : 38f;
-
-            GameObject bgObj = new GameObject(
-                "LobotomyUIRemake_BtnBg",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image));
-
-            RectTransform bgRect = bgObj.GetComponent<RectTransform>();
-            if (hostObj != txt.gameObject)
-            {
-                bgObj.transform.SetParent(hostObj.transform, false);
-                bgObj.transform.SetAsFirstSibling();
-                bgRect.anchorMin = new Vector2(0f, 0.5f);
-                bgRect.anchorMax = new Vector2(0f, 0.5f);
-                bgRect.pivot = new Vector2(0f, 0.5f);
-                bgRect.anchoredPosition = new Vector2(-12f, 0f);
-            }
-            else if (txt.transform.parent != null)
-            {
-                // Text 자신이 호스트인 경우 형제 레이어로 Text 바로 뒤에 배치해 글자를 가리지 않도록 함
-                bgObj.transform.SetParent(txt.transform.parent, false);
-                bgObj.transform.SetSiblingIndex(txt.transform.GetSiblingIndex());
-                if (refRect != null)
-                {
-                    bgRect.anchorMin = refRect.anchorMin;
-                    bgRect.anchorMax = refRect.anchorMax;
-                    bgRect.pivot = refRect.pivot;
-                    bgRect.anchoredPosition = refRect.anchoredPosition + new Vector2(-12f, 0f);
-                }
-            }
-            else
-            {
-                bgObj.transform.SetParent(hostObj.transform, false);
-                bgObj.transform.SetAsFirstSibling();
-            }
-            bgRect.sizeDelta = new Vector2(barWidth, barHeight);
-
-            Image bgImg = bgObj.GetComponent<Image>();
-            bgImg.raycastTarget = false;
-
-            GameObject accentObj = new GameObject(
-                "LobotomyUIRemake_BtnAccent",
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image));
-            accentObj.transform.SetParent(bgObj.transform, false);
-
-            RectTransform accentRect = accentObj.GetComponent<RectTransform>();
-            accentRect.anchorMin = new Vector2(0f, 0f);
-            accentRect.anchorMax = new Vector2(0f, 1f);
-            accentRect.pivot = new Vector2(0f, 0.5f);
-            accentRect.anchoredPosition = Vector2.zero;
-            accentRect.sizeDelta = new Vector2(4f, 0f);
-
-            Image accentImg = accentObj.GetComponent<Image>();
-            accentImg.raycastTarget = false;
-
-            TitleButtonStyleBehaviour style = hostObj.AddComponent<TitleButtonStyleBehaviour>();
-            style.Initialize(txt, btn, ecs, bgImg, accentImg);
-
-            ModLogger.Info(string.Format("메뉴 스타일 적용: '{0}' (host={1}, {2}x{3})",
-                txt.text, hostObj.name, Mathf.RoundToInt(barWidth), Mathf.RoundToInt(barHeight)));
+            ModLogger.Info(string.Format("타이틀 메뉴 버튼 3D 철판 교체 총 {0}개 완료", replacedCount));
         }
 
         private static void TintGadgetIcons(Transform canvasTransform)
