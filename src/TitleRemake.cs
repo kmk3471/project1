@@ -32,7 +32,7 @@ namespace LobotomyUIRemake
 
     public static class TitleRemake
     {
-        private const string BgObjectName = "LobotomyUIRemake_TitleBg";
+        private const string BgObjectName = "LobotomyUIRemake_TitleBackground";
         private const string ScrimObjectName = "LobotomyUIRemake_TitleScrim";
 
         public static void Apply(Scene scene)
@@ -58,14 +58,17 @@ namespace LobotomyUIRemake
                     return;
                 }
 
-                if (titleCanvasObj.transform.Find(BgObjectName) != null)
+                Transform innerLayer = titleCanvasObj.transform.Find("InnerLayer");
+                Transform bgParent = innerLayer != null ? innerLayer : titleCanvasObj.transform;
+
+                if (bgParent.Find(BgObjectName) != null)
                 {
                     return;
                 }
 
-                CreateBackgroundLayer(titleCanvasObj.transform, bgTex);
-                CreateGradientScrim(titleCanvasObj.transform);
-                HideVanillaBackgrounds(titleCanvasObj.transform);
+                CreateBackgroundLayer(bgParent, bgTex);
+                CreateGradientScrim(bgParent);
+                HideFlatBackgroundImages(titleCanvasObj.transform);
                 AdjustMenuTextColors(titleCanvasObj.transform);
 
                 if (Camera.main != null)
@@ -73,7 +76,7 @@ namespace LobotomyUIRemake
                     Camera.main.backgroundColor = new Color(0.03f, 0.04f, 0.06f, 1f);
                 }
 
-                ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료!");
+                ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료! (parent=" + bgParent.name + ")");
             }
             catch (Exception ex)
             {
@@ -81,7 +84,7 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void CreateBackgroundLayer(Transform canvasTransform, Texture2D bgTex)
+        private static void CreateBackgroundLayer(Transform parentTransform, Texture2D bgTex)
         {
             GameObject bgObj = new GameObject(
                 BgObjectName,
@@ -91,7 +94,7 @@ namespace LobotomyUIRemake
                 typeof(AspectRatioFitter),
                 typeof(TitleParallaxBehaviour));
 
-            bgObj.transform.SetParent(canvasTransform, false);
+            bgObj.transform.SetParent(parentTransform, false);
             bgObj.transform.SetAsFirstSibling();
 
             RectTransform rect = bgObj.GetComponent<RectTransform>();
@@ -123,7 +126,7 @@ namespace LobotomyUIRemake
                 bgTex.width, bgTex.height));
         }
 
-        private static void CreateGradientScrim(Transform canvasTransform)
+        private static void CreateGradientScrim(Transform parentTransform)
         {
             const int size = 64;
             Texture2D scrimTex = new Texture2D(size, size, TextureFormat.RGBA32, false);
@@ -137,9 +140,10 @@ namespace LobotomyUIRemake
                 for (int x = 0; x < size; x++)
                 {
                     float nx = (float)x / (size - 1);
-                    // 좌하단(x=0, y=0)에서 가장 어둡고 우상단으로 갈수록 투명해지는 부드러운 비네팅
-                    float dist = Mathf.Sqrt(nx * nx * 0.85f + ny * ny * 1.15f);
-                    float alpha = Mathf.Clamp01(1f - dist) * 0.72f;
+                    // 좌하단(x=0, y=0)만 은은하게 어둡게(최대 alpha 0.42), 오른쪽/상단은 완전 투명(0)
+                    float rx = Mathf.Clamp01(1f - (nx / 0.65f));
+                    float ry = Mathf.Clamp01(1f - (ny / 0.75f));
+                    float alpha = rx * ry * 0.42f;
                     pixels[y * size + x] = new Color(0.02f, 0.03f, 0.05f, alpha);
                 }
             }
@@ -152,7 +156,7 @@ namespace LobotomyUIRemake
                 typeof(CanvasRenderer),
                 typeof(Image));
 
-            scrimObj.transform.SetParent(canvasTransform, false);
+            scrimObj.transform.SetParent(parentTransform, false);
             scrimObj.transform.SetSiblingIndex(1);
 
             RectTransform rect = scrimObj.GetComponent<RectTransform>();
@@ -166,33 +170,45 @@ namespace LobotomyUIRemake
             img.raycastTarget = false;
         }
 
-        private static void HideVanillaBackgrounds(Transform canvasTransform)
+        private static void HideFlatBackgroundImages(Transform canvasTransform)
         {
-            // SceneChangeAnim은 유지하고 평면 노랑/검정/청록 배경이 모인 MaskArea만 비활성화
+            // GameObject.SetActive(false)는 애니메이터/스크립트를 멈출 수 있으므로 절대 호출하지 않고,
+            // MaskArea 내부의 평면 배경 Image 컴포넌트만 골라 enabled = false 처리
             Transform maskArea = canvasTransform.Find("InnerLayer/EffectArea/MaskArea");
+            int disabledCount = 0;
+
             if (maskArea != null)
             {
-                maskArea.gameObject.SetActive(false);
-                ModLogger.Info("기존 평면 배경 숨김: TitleCanvas/InnerLayer/EffectArea/MaskArea");
+                Image[] bgImages = maskArea.GetComponentsInChildren<Image>(true);
+                for (int i = 0; i < bgImages.Length; i++)
+                {
+                    Image img = bgImages[i];
+                    if (img != null && img.enabled)
+                    {
+                        img.enabled = false;
+                        disabledCount++;
+                    }
+                }
+                ModLogger.Info(string.Format("MaskArea 평면 배경 Image 비활성화 완료: {0}개 (GameObject 활성 유지)", disabledCount));
             }
             else
             {
                 ModLogger.Warn("TitleCanvas/InnerLayer/EffectArea/MaskArea를 찾지 못했습니다.");
             }
 
-            string[] bgImagePaths = new string[] { "", "InnerLayer", "InnerLayer/EffectArea" };
-            for (int i = 0; i < bgImagePaths.Length; i++)
+            string[] containerPaths = new string[] { "", "InnerLayer", "InnerLayer/EffectArea" };
+            for (int i = 0; i < containerPaths.Length; i++)
             {
-                Transform t = string.IsNullOrEmpty(bgImagePaths[i])
+                Transform t = string.IsNullOrEmpty(containerPaths[i])
                     ? canvasTransform
-                    : canvasTransform.Find(bgImagePaths[i]);
+                    : canvasTransform.Find(containerPaths[i]);
                 if (t == null) continue;
 
                 Image img = t.GetComponent<Image>();
                 if (img != null && img.enabled)
                 {
                     img.enabled = false;
-                    ModLogger.Info("기존 배경 Image 컴포넌트 비활성화: " + t.name);
+                    ModLogger.Info("컨테이너 배경 Image 비활성화: " + t.name);
                 }
             }
         }
