@@ -216,6 +216,37 @@ namespace LobotomyUIRemake
         }
     }
 
+    public class TitleGroupOffsetBehaviour : MonoBehaviour
+    {
+        public float OffsetY;
+        private RectTransform _rect;
+        private float _lastSetY = float.NaN;
+
+        private void Awake()
+        {
+            _rect = GetComponent<RectTransform>();
+        }
+
+        private void LateUpdate()
+        {
+            if (_rect == null) return;
+            try
+            {
+                float currentY = _rect.anchoredPosition.y;
+                if (float.IsNaN(_lastSetY) || Mathf.Abs(currentY - _lastSetY) > 0.01f)
+                {
+                    float targetY = currentY + OffsetY;
+                    _rect.anchoredPosition = new Vector2(_rect.anchoredPosition.x, targetY);
+                    _lastSetY = targetY;
+                }
+            }
+            catch
+            {
+                // 위치 보정 오류 시 게임 동작 보호
+            }
+        }
+    }
+
     public class TitleOptionRetryBehaviour : MonoBehaviour
     {
         private int _framesLeft = 60;
@@ -431,6 +462,7 @@ namespace LobotomyUIRemake
                 }
                 HideButtonAreaBlackFrames(titleCanvasObj.transform);
                 ReplaceTitleLogoText(titleCanvasObj.transform);
+                ApplyGroupOffsets(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
                 LogTitleLogoDiagnostics(titleCanvasObj.transform);
 
@@ -1089,6 +1121,33 @@ namespace LobotomyUIRemake
             ModLogger.Info(string.Format(
                 "타이틀 문구 PNG 교체 완료: TitleLogoText.png ({0}x{1}) -> parent={2}, pos={3}, size={4}",
                 logoTextTex.width, logoTextTex.height, container.name, imgRect.anchoredPosition, imgRect.sizeDelta));
+        }
+
+        private static void ApplyGroupOffsets(Transform canvasTransform)
+        {
+            ModConfig cfg = UIReplacer.Config;
+            float logoOffsetY = cfg != null ? cfg.LogoGroupOffsetY : 65f;
+            float menuOffsetY = cfg != null ? cfg.MenuGroupOffsetY : 55f;
+
+            AttachGroupOffset(canvasTransform.Find("InnerLayer/LogoAnim"), logoOffsetY, "LogoAnim");
+            AttachGroupOffset(canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea"), menuOffsetY, "ButtonArea");
+        }
+
+        private static void AttachGroupOffset(Transform target, float offsetY, string label)
+        {
+            if (target == null)
+            {
+                ModLogger.Warn(label + "을(를) 찾지 못해 그룹 Y 오프셋을 적용할 수 없습니다.");
+                return;
+            }
+
+            TitleGroupOffsetBehaviour comp = target.GetComponent<TitleGroupOffsetBehaviour>();
+            if (comp == null)
+            {
+                comp = target.gameObject.AddComponent<TitleGroupOffsetBehaviour>();
+            }
+            comp.OffsetY = offsetY;
+            ModLogger.Info(string.Format("그룹 세로 위치 오프셋 적용: {0} (OffsetY={1})", label, offsetY));
         }
 
         private static void TintGadgetIcons(Transform canvasTransform)

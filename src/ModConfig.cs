@@ -14,6 +14,8 @@ namespace LobotomyUIRemake
         public float TitleTextOffsetX { get; set; }
         public float TitleTextOffsetY { get; set; }
         public float TitleTextScale { get; set; }
+        public float LogoGroupOffsetY { get; set; }
+        public float MenuGroupOffsetY { get; set; }
 
         public ModConfig()
         {
@@ -23,6 +25,8 @@ namespace LobotomyUIRemake
             TitleTextOffsetX = -50f;
             TitleTextOffsetY = 15f;
             TitleTextScale = 1.0f;
+            LogoGroupOffsetY = 65f;
+            MenuGroupOffsetY = 55f;
         }
 
         public static ModConfig Load(string modDir)
@@ -109,12 +113,29 @@ namespace LobotomyUIRemake
                             config.TitleTextScale = parsed;
                         }
                     }
+                    else if (string.Equals(key, "LogoGroupOffsetY", StringComparison.OrdinalIgnoreCase))
+                    {
+                        float parsed;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                        {
+                            config.LogoGroupOffsetY = parsed;
+                        }
+                    }
+                    else if (string.Equals(key, "MenuGroupOffsetY", StringComparison.OrdinalIgnoreCase))
+                    {
+                        float parsed;
+                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
+                        {
+                            config.MenuGroupOffsetY = parsed;
+                        }
+                    }
                 }
 
                 ModLogger.Info(string.Format(
-                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개, TitleTextOffset=({3},{4}), Scale={5}",
+                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개, TitleTextOffset=({3},{4}), Scale={5}, GroupOffsetY=({6},{7})",
                     config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
-                    config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale));
+                    config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale,
+                    config.LogoGroupOffsetY, config.MenuGroupOffsetY));
             }
             catch (Exception ex)
             {
