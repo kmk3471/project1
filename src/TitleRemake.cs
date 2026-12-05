@@ -43,9 +43,9 @@ namespace LobotomyUIRemake
         private float _hoverWeight;
         private bool _wasInitiallyDisabled;
 
-        private static readonly Color ActiveNormalColor = new Color(0.875f, 0.875f, 0.875f, 1f); // #DFDFDF
-        private static readonly Color ActiveHoverColor = Color.white;                           // #FFFFFF
-        private static readonly Color DisabledColor = new Color(0.400f, 0.400f, 0.400f, 0.65f); // #666666, a=0.65
+        private static readonly Color ActiveNormalColor = Color.white;                            // #FFFFFF (원본 색감 유지)
+        private static readonly Color ActiveHoverColor = Color.white;                             // #FFFFFF
+        private static readonly Color DisabledColor = new Color(0.600f, 0.600f, 0.600f, 0.45f); // 차분한 반투명 톤 (a=0.45)
 
         public void Initialize(Image plateImage, Button button, EventColorSetting ecs, bool initiallyDisabled)
         {
@@ -117,8 +117,8 @@ namespace LobotomyUIRemake
             _plateImage.color = Color.Lerp(ActiveNormalColor, ActiveHoverColor, w);
             if (_plateRect != null)
             {
-                _plateRect.anchoredPosition = _basePos + new Vector2(w * 10f, 0f);
-                float s = Mathf.Lerp(1f, 1.04f, w);
+                _plateRect.anchoredPosition = _basePos + new Vector2(w * 12f, 0f);
+                float s = Mathf.Lerp(1f, 1.06f, w);
                 _plateRect.localScale = new Vector3(s, s, 1f);
             }
         }
@@ -181,6 +181,7 @@ namespace LobotomyUIRemake
                     }
                 }
 
+                HideTitleSelectFrames(titleCanvasObj.transform);
                 ReplaceMenuButtonsWithPlates(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
 
@@ -316,6 +317,56 @@ namespace LobotomyUIRemake
                     ModLogger.Info("컨테이너 배경 Image 비활성화: " + t.name);
                 }
             }
+        }
+
+        private static void HideTitleSelectFrames(Transform canvasTransform)
+        {
+            Transform titleSelect = canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea/TitleSelect");
+            if (titleSelect == null)
+            {
+                ModLogger.Warn("TitleCanvas/InnerLayer/MenuFrame/ButtonArea/TitleSelect를 찾지 못했습니다.");
+                return;
+            }
+
+            Image[] images = titleSelect.GetComponentsInChildren<Image>(true);
+            int hiddenCount = 0;
+            for (int i = 0; i < images.Length; i++)
+            {
+                Image img = images[i];
+                if (img != null && img.enabled)
+                {
+                    img.enabled = false;
+                    hiddenCount++;
+                }
+            }
+
+            Text[] texts = titleSelect.GetComponentsInChildren<Text>(true);
+            int textCount = 0;
+            for (int i = 0; i < texts.Length; i++)
+            {
+                Text txt = texts[i];
+                if (txt == null) continue;
+
+                Outline outline = txt.GetComponent<Outline>();
+                if (outline == null)
+                {
+                    outline = txt.gameObject.AddComponent<Outline>();
+                }
+                outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                Shadow shadow = txt.GetComponent<Shadow>();
+                if (shadow == null)
+                {
+                    shadow = txt.gameObject.AddComponent<Shadow>();
+                }
+                shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                shadow.effectDistance = new Vector2(1.5f, -1.5f);
+                textCount++;
+            }
+
+            ModLogger.Info(string.Format("TitleSelect 선택 프레임 Image 숨김: {0}개, 일차 Text 가독성 보정: {1}개",
+                hiddenCount, textCount));
         }
 
         private static void ReplaceMenuButtonsWithPlates(Transform canvasTransform)
