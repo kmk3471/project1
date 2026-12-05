@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -32,28 +33,57 @@ namespace LobotomyUIRemake
         }
     }
 
+    public class TitleButtonAreaGuardBehaviour : MonoBehaviour
+    {
+        private List<Image> _hiddenImages = new List<Image>();
+
+        public void RegisterImage(Image img)
+        {
+            if (img != null && !_hiddenImages.Contains(img))
+            {
+                _hiddenImages.Add(img);
+            }
+        }
+
+        private void LateUpdate()
+        {
+            for (int i = 0; i < _hiddenImages.Count; i++)
+            {
+                Image img = _hiddenImages[i];
+                if (img == null) continue;
+
+                if (img.enabled) img.enabled = false;
+                if (img.color.a > 0f) img.color = new Color(0f, 0f, 0f, 0f);
+            }
+        }
+    }
+
     public class TitleButtonPlateBehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
+        private string _pngName;
         private Button _button;
-        private EventColorSetting _eventColorSetting;
+        private NewTitleScript _titleScript;
         private Image _plateImage;
         private RectTransform _plateRect;
         private Vector2 _basePos;
         private bool _isHovered;
         private float _hoverWeight;
-        private bool _wasInitiallyDisabled;
 
-        private static readonly Color ActiveNormalColor = Color.white;                            // #FFFFFF (원본 색감 유지)
-        private static readonly Color ActiveHoverColor = Color.white;                             // #FFFFFF
-        private static readonly Color DisabledColor = new Color(0.600f, 0.600f, 0.600f, 0.45f); // 차분한 반투명 톤 (a=0.45)
+        private static readonly FieldInfo ContMenuField =
+            typeof(NewTitleScript).GetField("contMenuActivated", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly FieldInfo ChalMenuField =
+            typeof(NewTitleScript).GetField("chalMenuActivated", BindingFlags.Instance | BindingFlags.NonPublic);
 
-        public void Initialize(Image plateImage, Button button, EventColorSetting ecs, bool initiallyDisabled)
+        private static readonly Color ActiveNormalColor = Color.white;                            // #FFFFFF (100% 선명)
+        private static readonly Color DisabledColor = new Color(0.600f, 0.600f, 0.600f, 0.45f); // 비활성 톤 (a=0.45)
+
+        public void Initialize(string pngName, Image plateImage, Button button, NewTitleScript titleScript)
         {
+            _pngName = pngName;
             _plateImage = plateImage;
             _plateRect = plateImage != null ? plateImage.GetComponent<RectTransform>() : null;
             _button = button;
-            _eventColorSetting = ecs;
-            _wasInitiallyDisabled = initiallyDisabled;
+            _titleScript = titleScript;
 
             if (_plateRect != null)
             {
@@ -86,15 +116,34 @@ namespace LobotomyUIRemake
             if (Mathf.Abs(_hoverWeight - target) > 0.001f)
             {
                 _hoverWeight = Mathf.MoveTowards(_hoverWeight, target, Time.unscaledDeltaTime * 8f);
-                ApplyVisuals(_hoverWeight);
             }
+        }
+
+        private void LateUpdate()
+        {
+            if (_titleScript == null)
+            {
+                _titleScript = UnityEngine.Object.FindObjectOfType<NewTitleScript>();
+            }
+            ApplyVisuals(_hoverWeight);
         }
 
         private bool IsInteractable()
         {
             if (_button != null && !_button.interactable) return false;
-            if (_eventColorSetting != null && !_eventColorSetting.enabled) return false;
-            if (_wasInitiallyDisabled) return false;
+
+            if (_titleScript != null)
+            {
+                if (_pngName == "Btn_Continue" && ContMenuField != null)
+                {
+                    return (bool)ContMenuField.GetValue(_titleScript);
+                }
+                if (_pngName == "Btn_Challenge" && ChalMenuField != null)
+                {
+                    return (bool)ChalMenuField.GetValue(_titleScript);
+                }
+            }
+
             return true;
         }
 
@@ -102,8 +151,7 @@ namespace LobotomyUIRemake
         {
             if (_plateImage == null) return;
 
-            bool interactable = IsInteractable();
-            if (!interactable)
+            if (!IsInteractable())
             {
                 _plateImage.color = DisabledColor;
                 if (_plateRect != null)
@@ -114,7 +162,7 @@ namespace LobotomyUIRemake
                 return;
             }
 
-            _plateImage.color = Color.Lerp(ActiveNormalColor, ActiveHoverColor, w);
+            _plateImage.color = ActiveNormalColor;
             if (_plateRect != null)
             {
                 _plateRect.anchoredPosition = _basePos + new Vector2(w * 12f, 0f);
@@ -128,25 +176,6 @@ namespace LobotomyUIRemake
     {
         private const string BgObjectName = "LobotomyUIRemake_TitleBackground";
         private const string ScrimObjectName = "LobotomyUIRemake_TitleScrim";
-
-        private static readonly Dictionary<string, string> MenuPngMap =
-            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {
-                { "TUTORIAL", "Btn_Tutorial" },
-                { "튜토리얼", "Btn_Tutorial" },
-                { "FIRST DAY", "Btn_FirstDay" },
-                { "NEW GAME", "Btn_FirstDay" },
-                { "새로 시작", "Btn_FirstDay" },
-                { "CONTINUE", "Btn_Continue" },
-                { "이어하기", "Btn_Continue" },
-                { "CHALLENGE MODE", "Btn_Challenge" },
-                { "도전 모드", "Btn_Challenge" },
-                { "OPTION", "Btn_Option" },
-                { "옵션", "Btn_Option" },
-                { "EXIT", "Btn_Exit" },
-                { "나가기", "Btn_Exit" },
-                { "게임 종료", "Btn_Exit" }
-            };
 
         public static void Apply(Scene scene)
         {
@@ -181,8 +210,8 @@ namespace LobotomyUIRemake
                     }
                 }
 
-                HideTitleSelectFrames(titleCanvasObj.transform);
                 ReplaceMenuButtonsWithPlates(titleCanvasObj.transform);
+                HideButtonAreaBlackFrames(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
 
                 ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료!");
@@ -319,72 +348,119 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void HideTitleSelectFrames(Transform canvasTransform)
+        private static void HideButtonAreaBlackFrames(Transform canvasTransform)
         {
-            Transform titleSelect = canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea/TitleSelect");
-            if (titleSelect == null)
+            Transform buttonArea = canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea");
+            if (buttonArea == null)
             {
-                ModLogger.Warn("TitleCanvas/InnerLayer/MenuFrame/ButtonArea/TitleSelect를 찾지 못했습니다.");
+                ModLogger.Warn("TitleCanvas/InnerLayer/MenuFrame/ButtonArea를 찾지 못했습니다.");
                 return;
             }
 
-            Image[] images = titleSelect.GetComponentsInChildren<Image>(true);
+            TitleButtonAreaGuardBehaviour guard = buttonArea.GetComponent<TitleButtonAreaGuardBehaviour>();
+            if (guard == null)
+            {
+                guard = buttonArea.gameObject.AddComponent<TitleButtonAreaGuardBehaviour>();
+            }
+
+            Image[] images = buttonArea.GetComponentsInChildren<Image>(true);
             int hiddenCount = 0;
             for (int i = 0; i < images.Length; i++)
             {
                 Image img = images[i];
-                if (img != null && img.enabled)
-                {
-                    img.enabled = false;
-                    hiddenCount++;
-                }
+                if (img == null) continue;
+                if (img.gameObject.name.StartsWith("LobotomyUIRemake_", StringComparison.Ordinal)) continue;
+                if (IsUnderObjectName(img.transform, "LanguageOption")) continue;
+
+                img.enabled = false;
+                img.color = new Color(0f, 0f, 0f, 0f);
+                guard.RegisterImage(img);
+                hiddenCount++;
             }
 
-            Text[] texts = titleSelect.GetComponentsInChildren<Text>(true);
-            int textCount = 0;
-            for (int i = 0; i < texts.Length; i++)
+            Transform titleSelect = buttonArea.Find("TitleSelect");
+            int dayTextCount = 0;
+            if (titleSelect != null)
             {
-                Text txt = texts[i];
-                if (txt == null) continue;
-
-                Outline outline = txt.GetComponent<Outline>();
-                if (outline == null)
+                Text[] texts = titleSelect.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < texts.Length; i++)
                 {
-                    outline = txt.gameObject.AddComponent<Outline>();
-                }
-                outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
-                outline.effectDistance = new Vector2(1.2f, -1.2f);
+                    Text txt = texts[i];
+                    if (txt == null) continue;
 
-                Shadow shadow = txt.GetComponent<Shadow>();
-                if (shadow == null)
-                {
-                    shadow = txt.gameObject.AddComponent<Shadow>();
+                    Outline outline = txt.GetComponent<Outline>();
+                    if (outline == null) outline = txt.gameObject.AddComponent<Outline>();
+                    outline.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                    outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+                    Shadow shadow = txt.GetComponent<Shadow>();
+                    if (shadow == null) shadow = txt.gameObject.AddComponent<Shadow>();
+                    shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
+                    shadow.effectDistance = new Vector2(1.5f, -1.5f);
+                    dayTextCount++;
                 }
-                shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
-                shadow.effectDistance = new Vector2(1.5f, -1.5f);
-                textCount++;
             }
 
-            ModLogger.Info(string.Format("TitleSelect 선택 프레임 Image 숨김: {0}개, 일차 Text 가독성 보정: {1}개",
-                hiddenCount, textCount));
+            ModLogger.Info(string.Format("ButtonArea/TitleSelect 검은 테두리 Image 영구 숨김: {0}개, 일차 Text 보정: {1}개",
+                hiddenCount, dayTextCount));
+        }
+
+        private static string ResolveMenuPngName(Text txt)
+        {
+            if (txt == null) return null;
+            if (IsUnderObjectName(txt.transform, "LanguageOption") ||
+                IsUnderObjectName(txt.transform, "ResetOption") ||
+                IsUnderObjectName(txt.transform, "FontViewerRoot") ||
+                IsUnderObjectName(txt.transform, "TutorialPanel"))
+            {
+                return null;
+            }
+
+            string label = txt.text != null ? txt.text.Trim() : string.Empty;
+            string upper = label.ToUpperInvariant();
+
+            if (upper == "TUTORIAL" || upper == "튜토리얼") return "Btn_Tutorial";
+            if (upper == "FIRST DAY" || upper == "NEW GAME" || upper == "새로 시작") return "Btn_FirstDay";
+            if (upper == "CONTINUE" || upper == "이어하기") return "Btn_Continue";
+            if (upper == "CHALLENGE MODE" || upper == "도전 모드") return "Btn_Challenge";
+            if (upper == "EXIT" || upper == "나가기" || upper == "게임 종료") return "Btn_Exit";
+            if (upper.Contains("OPTION") || upper.Contains("옵션") || upper == "설정") return "Btn_Option";
+
+            return null;
+        }
+
+        private static bool IsUnderObjectName(Transform t, string targetName)
+        {
+            Transform cur = t;
+            while (cur != null)
+            {
+                if (string.Equals(cur.name, targetName, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+                cur = cur.parent;
+            }
+            return false;
         }
 
         private static void ReplaceMenuButtonsWithPlates(Transform canvasTransform)
         {
+            NewTitleScript titleScript = UnityEngine.Object.FindObjectOfType<NewTitleScript>();
             Text[] allTexts = canvasTransform.GetComponentsInChildren<Text>(true);
             int replacedCount = 0;
 
             for (int i = 0; i < allTexts.Length; i++)
             {
                 Text txt = allTexts[i];
-                if (txt == null) continue;
-
-                string label = txt.text != null ? txt.text.Trim() : string.Empty;
-                string pngName;
-                if (!MenuPngMap.TryGetValue(label, out pngName)) continue;
+                string pngName = ResolveMenuPngName(txt);
+                if (string.IsNullOrEmpty(pngName)) continue;
 
                 Texture2D plateTex;
-                if (!UIReplacer.TryGetCustomTexture(pngName, out plateTex) || plateTex == null) continue;
+                if (!UIReplacer.TryGetCustomTexture(pngName, out plateTex) || plateTex == null)
+                {
+                    ModLogger.Warn(string.Format("메뉴 버튼 PNG를 찾지 못했습니다: '{0}' -> {1}.png", txt.text, pngName));
+                    continue;
+                }
 
                 EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
                 EventColorSetting ecs = txt.GetComponentInParent<EventColorSetting>();
@@ -396,11 +472,6 @@ namespace LobotomyUIRemake
                 else if (ecs != null) hostObj = ecs.gameObject;
 
                 if (hostObj.GetComponent<TitleButtonPlateBehaviour>() != null) continue;
-
-                Color c = txt.color;
-                bool initiallyDisabled = c.r >= 0.2f && c.r < 0.72f &&
-                                         Mathf.Abs(c.r - c.g) < 0.08f &&
-                                         Mathf.Abs(c.g - c.b) < 0.08f;
 
                 // 클릭/이벤트 기능은 유지하고 기본 Text 표시만 숨김
                 txt.enabled = false;
@@ -431,11 +502,11 @@ namespace LobotomyUIRemake
                 plateImg.raycastTarget = true;
 
                 TitleButtonPlateBehaviour behaviour = hostObj.AddComponent<TitleButtonPlateBehaviour>();
-                behaviour.Initialize(plateImg, btn, ecs, initiallyDisabled);
+                behaviour.Initialize(pngName, plateImg, btn, titleScript);
 
                 replacedCount++;
-                ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3}, disabled={4})",
-                    label, pngName, plateTex.width, plateTex.height, initiallyDisabled));
+                ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3})",
+                    txt.text.Trim(), pngName, plateTex.width, plateTex.height));
             }
 
             ModLogger.Info(string.Format("타이틀 메뉴 버튼 3D 철판 교체 총 {0}개 완료", replacedCount));
