@@ -40,7 +40,6 @@ $csFiles = Get-ChildItem (Join-Path $ProjectDir "src") -Filter "*.cs" | ForEach-
     "/reference:$ManagedDir\UnityEngine.ImageConversionModule.dll" `
     "/reference:$ManagedDir\UnityEngine.UI.dll" `
     "/reference:$ManagedDir\UnityEngine.UIModule.dll" `
-    "/reference:$ManagedDir\UnityEngine.VideoModule.dll" `
     @csFiles
 
 if ($LASTEXITCODE -ne 0) {
