@@ -15,6 +15,7 @@ namespace LobotomyUIRemake
 
         public bool DumpSpriteNames { get; set; }
         public bool DumpWorldSprites { get; set; }
+        public List<string> HideWorldSpritePrefixes { get; private set; }
         public bool ExportReferenceSprites { get; set; }
         public HashSet<string> ExportSpriteNames { get; private set; }
 
@@ -33,6 +34,7 @@ namespace LobotomyUIRemake
 
             DumpSpriteNames = false;
             DumpWorldSprites = false;
+            HideWorldSpritePrefixes = new List<string>();
             ExportReferenceSprites = false;
             ExportSpriteNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -100,6 +102,19 @@ namespace LobotomyUIRemake
                     {
                         bool parsed;
                         if (bool.TryParse(val, out parsed)) config.DumpWorldSprites = parsed;
+                    }
+                    else if (string.Equals(key, "HideWorldSpritePrefixes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        config.HideWorldSpritePrefixes.Clear();
+                        if (!string.IsNullOrEmpty(val))
+                        {
+                            string[] items = val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                            for (int j = 0; j < items.Length; j++)
+                            {
+                                string item = items[j].Trim();
+                                if (!string.IsNullOrEmpty(item)) config.HideWorldSpritePrefixes.Add(item);
+                            }
+                        }
                     }
                     else if (string.Equals(key, "ExportReferenceSprites", StringComparison.OrdinalIgnoreCase))
                     {

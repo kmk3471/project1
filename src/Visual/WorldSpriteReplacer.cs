@@ -68,6 +68,8 @@ namespace LobotomyUIRemake
             new Dictionary<string, WorldDumpEntry>(StringComparer.Ordinal);
         private static readonly HashSet<string> _loggedReplacements =
             new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> _loggedHiddenOverlays =
+            new HashSet<string>(StringComparer.Ordinal);
 
         private static bool _enabled;
         private static ModConfig _config;
@@ -80,6 +82,7 @@ namespace LobotomyUIRemake
             _enabled = _config.EnableInGameVisual;
             _dumpEntries.Clear();
             _loggedReplacements.Clear();
+            _loggedHiddenOverlays.Clear();
             _totalReplacedCount = 0;
 
             if (!_enabled)
@@ -172,6 +175,7 @@ namespace LobotomyUIRemake
                 Texture2D customTex;
                 if (!AssetLoader.TryGetWorldTexture(orig.name, out customTex))
                 {
+                    TryHideVanillaOverlay(sr, orig.name);
                     return;
                 }
 
@@ -193,6 +197,66 @@ namespace LobotomyUIRemake
             catch (Exception ex)
             {
                 ModLogger.Error("SpriteRenderer 처리 중 오류", ex);
+            }
+        }
+
+        private static void TryHideVanillaOverlay(SpriteRenderer sr, string spriteName)
+        {
+            if (_config == null || _config.HideWorldSpritePrefixes == null || _config.HideWorldSpritePrefixes.Count == 0)
+            {
+                return;
+            }
+            if (string.IsNullOrEmpty(spriteName)) return;
+
+            string path = GetGameObjectPath(sr.transform);
+            // 직원, 환상체, 방 외곽 테두리(Frame) 등은 절대 숨기지 않음
+            if (path.IndexOf("CreatureLayer", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                path.IndexOf("Agent", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                path.IndexOf("Worker", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                path.IndexOf("/Frame", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return;
+            }
+
+            if (path.IndexOf("SefiraMapLayer", StringComparison.OrdinalIgnoreCase) < 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < _config.HideWorldSpritePrefixes.Count; i++)
+            {
+                string prefix = _config.HideWorldSpritePrefixes[i];
+                if (string.IsNullOrEmpty(prefix)) continue;
+
+                if (spriteName.IndexOf(prefix, StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    continue;
+                }
+
+                // 말쿠트 영상 오버레이는 Malkuth_Main.png가 실제로 로드된 경우에만 지휘팀 메인실에서 숨김
+                if (prefix.IndexOf("말쿠트", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    Texture2D malkuthTex;
+                    if (!AssetLoader.TryGetWorldTexture("Malkuth_Main", out malkuthTex))
+                    {
+                        return;
+                    }
+                    if (path.IndexOf("Sefira_Malcute", StringComparison.OrdinalIgnoreCase) < 0 &&
+                        path.IndexOf("PassageMalcuteRoom", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        return;
+                    }
+                }
+
+                if (sr.enabled)
+                {
+                    sr.enabled = false;
+                    if (_loggedHiddenOverlays.Add(path))
+                    {
+                        ModLogger.Info(string.Format("바닐라 오버레이 숨김: '{0}' ({1})", spriteName, path));
+                    }
+                }
+                return;
             }
         }
 
