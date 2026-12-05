@@ -1,7 +1,10 @@
 using System;
+using System.IO;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.Video;
 
 namespace LobotomyUIRemake
 {
@@ -9,6 +12,7 @@ namespace LobotomyUIRemake
     {
         public float MaxOffset = 18f;
         public float SmoothSpeed = 5f;
+        public RenderTexture OwnedRenderTexture;
 
         private RectTransform _rect;
 
@@ -28,6 +32,146 @@ namespace LobotomyUIRemake
             float t = Mathf.Clamp01(Time.unscaledDeltaTime * SmoothSpeed);
             _rect.anchoredPosition = Vector2.Lerp(_rect.anchoredPosition, target, t);
         }
+
+        private void OnDestroy()
+        {
+            if (OwnedRenderTexture != null)
+            {
+                OwnedRenderTexture.Release();
+                UnityEngine.Object.Destroy(OwnedRenderTexture);
+                OwnedRenderTexture = null;
+            }
+        }
+    }
+
+    public class TitleButtonStyleBehaviour : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    {
+        private Button _button;
+        private Image _bgImage;
+        private Image _accentImage;
+        private Text[] _texts;
+        private Shadow[] _shadows;
+        private RectTransform[] _textRects;
+        private Vector2[] _baseTextPositions;
+        private bool _isHovered;
+        private float _hoverWeight;
+
+        private static readonly Color BgColor = new Color(0.039f, 0.055f, 0.071f, 1f);        // #0A0E12
+        private static readonly Color AccentColor = new Color(0.851f, 0.169f, 0.169f, 1f);    // #D92B2B
+        private static readonly Color ActiveTextNormal = new Color(0.949f, 0.937f, 0.894f, 1f); // #F2EFE4
+        private static readonly Color ActiveTextHover = Color.white;                            // #FFFFFF
+        private static readonly Color DisabledTextColor = new Color(0.424f, 0.459f, 0.490f, 1f); // #6C757D
+        private static readonly Color ShadowNormal = new Color(0f, 0f, 0f, 0.85f);
+        private static readonly Color ShadowHoverRed = new Color(0.851f, 0.169f, 0.169f, 0.65f);
+
+        public void Initialize(Button button, Image bgImage, Image accentImage)
+        {
+            _button = button;
+            _bgImage = bgImage;
+            _accentImage = accentImage;
+
+            _texts = GetComponentsInChildren<Text>(true);
+            _shadows = new Shadow[_texts.Length];
+            _textRects = new RectTransform[_texts.Length];
+            _baseTextPositions = new Vector2[_texts.Length];
+
+            for (int i = 0; i < _texts.Length; i++)
+            {
+                Text txt = _texts[i];
+                if (txt == null) continue;
+
+                _textRects[i] = txt.GetComponent<RectTransform>();
+                if (_textRects[i] != null)
+                {
+                    _baseTextPositions[i] = _textRects[i].anchoredPosition;
+                }
+
+                Shadow s = txt.GetComponent<Shadow>();
+                if (s == null)
+                {
+                    s = txt.gameObject.AddComponent<Shadow>();
+                }
+                s.effectColor = ShadowNormal;
+                s.effectDistance = new Vector2(1.5f, -1.5f);
+                _shadows[i] = s;
+            }
+
+            ApplyVisuals(0f);
+        }
+
+        public void OnPointerEnter(PointerEventData eventData)
+        {
+            _isHovered = true;
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            _isHovered = false;
+        }
+
+        private void OnDisable()
+        {
+            _isHovered = false;
+            _hoverWeight = 0f;
+            ApplyVisuals(0f);
+        }
+
+        private void Update()
+        {
+            float target = _isHovered ? 1f : 0f;
+            if (Mathf.Abs(_hoverWeight - target) > 0.001f)
+            {
+                _hoverWeight = Mathf.MoveTowards(_hoverWeight, target, Time.unscaledDeltaTime * 8f);
+                ApplyVisuals(_hoverWeight);
+            }
+        }
+
+        private void ApplyVisuals(float w)
+        {
+            bool interactable = _button == null || _button.interactable;
+
+            if (_bgImage != null)
+            {
+                float bgAlpha = interactable ? Mathf.Lerp(0.35f, 0.72f, w) : Mathf.Lerp(0.28f, 0.35f, w);
+                _bgImage.color = new Color(BgColor.r, BgColor.g, BgColor.b, bgAlpha);
+            }
+
+            if (_accentImage != null)
+            {
+                float accentAlpha = interactable ? w : 0f;
+                _accentImage.color = new Color(AccentColor.r, AccentColor.g, AccentColor.b, accentAlpha);
+            }
+
+            if (_texts == null) return;
+
+            for (int i = 0; i < _texts.Length; i++)
+            {
+                Text txt = _texts[i];
+                if (txt == null) continue;
+
+                float origAlpha = txt.color.a;
+                if (origAlpha < 0.05f) continue;
+
+                Color targetColor = interactable
+                    ? Color.Lerp(ActiveTextNormal, ActiveTextHover, w)
+                    : DisabledTextColor;
+                targetColor.a = origAlpha;
+                txt.color = targetColor;
+
+                if (_shadows[i] != null)
+                {
+                    _shadows[i].effectColor = interactable
+                        ? Color.Lerp(ShadowNormal, ShadowHoverRed, w)
+                        : ShadowNormal;
+                }
+
+                if (_textRects[i] != null)
+                {
+                    float offsetX = interactable ? (w * 9f) : 0f;
+                    _textRects[i].anchoredPosition = _baseTextPositions[i] + new Vector2(offsetX, 0f);
+                }
+            }
+        }
     }
 
     public static class TitleRemake
@@ -44,10 +188,17 @@ namespace LobotomyUIRemake
                     return;
                 }
 
-                Texture2D bgTex;
-                if (!UIReplacer.TryGetCustomTexture("TitleBackground", out bgTex) || bgTex == null)
+                string mp4Path = !string.IsNullOrEmpty(UIReplacer.ModDir)
+                    ? Path.Combine(Path.Combine(UIReplacer.ModDir, "CustomUI"), "TitleBackground.mp4")
+                    : null;
+                bool hasVideo = !string.IsNullOrEmpty(mp4Path) && File.Exists(mp4Path);
+
+                Texture2D bgTex = null;
+                bool hasPng = UIReplacer.TryGetCustomTexture("TitleBackground", out bgTex) && bgTex != null;
+
+                if (!hasVideo && !hasPng)
                 {
-                    ModLogger.Info("CustomUI/TitleBackground.png가 없어 타이틀 배경 리메이크를 건너뜁니다.");
+                    ModLogger.Info("CustomUI/TitleBackground.mp4 또는 TitleBackground.png가 없어 타이틀 배경 리메이크를 건너뜁니다.");
                     return;
                 }
 
@@ -66,10 +217,19 @@ namespace LobotomyUIRemake
                     return;
                 }
 
-                CreateBackgroundLayer(bgParent, bgTex);
+                if (hasVideo)
+                {
+                    CreateVideoBackgroundLayer(bgParent, mp4Path);
+                }
+                else
+                {
+                    CreateImageBackgroundLayer(bgParent, bgTex);
+                }
+
                 CreateGradientScrim(bgParent);
                 HideFlatBackgroundImages(titleCanvasObj.transform);
-                AdjustMenuTextColors(titleCanvasObj.transform);
+                StyleMenuButtons(titleCanvasObj.transform);
+                TintGadgetIcons(titleCanvasObj.transform);
 
                 if (Camera.main != null)
                 {
@@ -84,16 +244,8 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void CreateBackgroundLayer(Transform parentTransform, Texture2D bgTex)
+        private static RectTransform SetupBackgroundObject(GameObject bgObj, Transform parentTransform)
         {
-            GameObject bgObj = new GameObject(
-                BgObjectName,
-                typeof(RectTransform),
-                typeof(CanvasRenderer),
-                typeof(Image),
-                typeof(AspectRatioFitter),
-                typeof(TitleParallaxBehaviour));
-
             bgObj.transform.SetParent(parentTransform, false);
             bgObj.transform.SetAsFirstSibling();
 
@@ -103,6 +255,25 @@ namespace LobotomyUIRemake
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
             rect.localScale = new Vector3(1.04f, 1.04f, 1f);
+
+            TitleParallaxBehaviour parallax = bgObj.GetComponent<TitleParallaxBehaviour>();
+            parallax.MaxOffset = 18f;
+            parallax.SmoothSpeed = 5f;
+
+            return rect;
+        }
+
+        private static void CreateImageBackgroundLayer(Transform parentTransform, Texture2D bgTex)
+        {
+            GameObject bgObj = new GameObject(
+                BgObjectName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(AspectRatioFitter),
+                typeof(TitleParallaxBehaviour));
+
+            SetupBackgroundObject(bgObj, parentTransform);
 
             Image img = bgObj.GetComponent<Image>();
             Sprite bgSprite = Sprite.Create(
@@ -118,12 +289,71 @@ namespace LobotomyUIRemake
             fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
             fitter.aspectRatio = bgTex.height > 0 ? (float)bgTex.width / (float)bgTex.height : 16f / 9f;
 
-            TitleParallaxBehaviour parallax = bgObj.GetComponent<TitleParallaxBehaviour>();
-            parallax.MaxOffset = 18f;
-            parallax.SmoothSpeed = 5f;
-
-            ModLogger.Info(string.Format("커스텀 타이틀 배경 생성 완료: {0}x{1} (scale=1.04, parallax=±18px)",
+            ModLogger.Info(string.Format("커스텀 타이틀 이미지 배경 생성 완료: {0}x{1} (scale=1.04, parallax=±18px)",
                 bgTex.width, bgTex.height));
+        }
+
+        private static void CreateVideoBackgroundLayer(Transform parentTransform, string mp4Path)
+        {
+            GameObject bgObj = new GameObject(
+                BgObjectName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(RawImage),
+                typeof(AspectRatioFitter),
+                typeof(VideoPlayer),
+                typeof(TitleParallaxBehaviour));
+
+            SetupBackgroundObject(bgObj, parentTransform);
+
+            RenderTexture rt = new RenderTexture(1920, 1080, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
+            rt.Create();
+
+            TitleParallaxBehaviour parallax = bgObj.GetComponent<TitleParallaxBehaviour>();
+            parallax.OwnedRenderTexture = rt;
+
+            RawImage rawImage = bgObj.GetComponent<RawImage>();
+            rawImage.texture = rt;
+            rawImage.raycastTarget = false;
+
+            AspectRatioFitter fitter = bgObj.GetComponent<AspectRatioFitter>();
+            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            fitter.aspectRatio = 16f / 9f;
+
+            VideoPlayer vp = bgObj.GetComponent<VideoPlayer>();
+            vp.source = VideoSource.Url;
+            vp.url = new Uri(mp4Path).AbsoluteUri;
+            vp.renderMode = VideoRenderMode.RenderTexture;
+            vp.targetTexture = rt;
+            vp.isLooping = true;
+            vp.playOnAwake = true;
+            vp.waitForFirstFrame = true;
+            vp.audioOutputMode = VideoAudioOutputMode.None;
+
+            vp.prepareCompleted += delegate(VideoPlayer source)
+            {
+                try
+                {
+                    if (source.texture != null && source.texture.width > 0 && source.texture.height > 0)
+                    {
+                        fitter.aspectRatio = (float)source.texture.width / (float)source.texture.height;
+                    }
+                    source.Play();
+                    ModLogger.Info("라이브 동영상 배경 재생 시작: " + Path.GetFileName(mp4Path));
+                }
+                catch (Exception ex)
+                {
+                    ModLogger.Error("동영상 배경 재생 시작 중 오류", ex);
+                }
+            };
+
+            vp.errorReceived += delegate(VideoPlayer source, string message)
+            {
+                ModLogger.Warn("VideoPlayer 오류: " + message);
+            };
+
+            vp.Prepare();
+            ModLogger.Info("라이브 동영상 배경 준비 중: " + mp4Path);
         }
 
         private static void CreateGradientScrim(Transform parentTransform)
@@ -140,7 +370,6 @@ namespace LobotomyUIRemake
                 for (int x = 0; x < size; x++)
                 {
                     float nx = (float)x / (size - 1);
-                    // 좌하단(x=0, y=0)만 은은하게 어둡게(최대 alpha 0.42), 오른쪽/상단은 완전 투명(0)
                     float rx = Mathf.Clamp01(1f - (nx / 0.65f));
                     float ry = Mathf.Clamp01(1f - (ny / 0.75f));
                     float alpha = rx * ry * 0.42f;
@@ -172,8 +401,6 @@ namespace LobotomyUIRemake
 
         private static void HideFlatBackgroundImages(Transform canvasTransform)
         {
-            // GameObject.SetActive(false)는 애니메이터/스크립트를 멈출 수 있으므로 절대 호출하지 않고,
-            // MaskArea 내부의 평면 배경 Image 컴포넌트만 골라 enabled = false 처리
             Transform maskArea = canvasTransform.Find("InnerLayer/EffectArea/MaskArea");
             int disabledCount = 0;
 
@@ -213,7 +440,7 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void AdjustMenuTextColors(Transform canvasTransform)
+        private static void StyleMenuButtons(Transform canvasTransform)
         {
             Transform buttonArea = canvasTransform.Find("InnerLayer/MenuFrame/ButtonArea");
             if (buttonArea == null)
@@ -222,44 +449,81 @@ namespace LobotomyUIRemake
                 return;
             }
 
-            Color ivoryWhite = new Color(0.949f, 0.937f, 0.894f, 1f); // #F2EFE4
-            Color coolGray = new Color(0.478f, 0.510f, 0.533f, 1f);   // #7A8288
+            Button[] buttons = buttonArea.GetComponentsInChildren<Button>(true);
+            int styledCount = 0;
 
-            Text[] texts = buttonArea.GetComponentsInChildren<Text>(true);
-            int adjustedCount = 0;
-
-            for (int i = 0; i < texts.Length; i++)
+            for (int i = 0; i < buttons.Length; i++)
             {
-                Text txt = texts[i];
-                if (txt == null) continue;
+                Button btn = buttons[i];
+                if (btn == null || btn.GetComponent<TitleButtonStyleBehaviour>() != null) continue;
 
-                Color c = txt.color;
-                if (c.a < 0.05f) continue;
+                GameObject bgObj = new GameObject(
+                    "LobotomyUIRemake_BtnBg",
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image));
+                bgObj.transform.SetParent(btn.transform, false);
+                bgObj.transform.SetAsFirstSibling();
 
-                Button parentBtn = txt.GetComponentInParent<Button>();
-                bool isDisabledBtn = parentBtn != null && !parentBtn.interactable;
-                bool isDark = c.r < 0.35f && c.g < 0.35f && c.b < 0.35f;
-                bool isMidGray = !isDark && c.r < 0.72f && c.g < 0.72f && c.b < 0.72f &&
-                                 Mathf.Abs(c.r - c.g) < 0.08f && Mathf.Abs(c.g - c.b) < 0.08f;
+                RectTransform bgRect = bgObj.GetComponent<RectTransform>();
+                bgRect.anchorMin = Vector2.zero;
+                bgRect.anchorMax = Vector2.one;
+                bgRect.offsetMin = Vector2.zero;
+                bgRect.offsetMax = Vector2.zero;
 
-                if (!isDark && !isMidGray && !isDisabledBtn) continue;
+                Image bgImg = bgObj.GetComponent<Image>();
+                bgImg.raycastTarget = false;
 
-                Color targetColor = (isDisabledBtn || isMidGray) ? coolGray : ivoryWhite;
-                targetColor.a = c.a;
-                txt.color = targetColor;
+                GameObject accentObj = new GameObject(
+                    "LobotomyUIRemake_BtnAccent",
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image));
+                accentObj.transform.SetParent(btn.transform, false);
+                accentObj.transform.SetSiblingIndex(1);
 
-                Shadow shadow = txt.GetComponent<Shadow>();
-                if (shadow == null)
-                {
-                    shadow = txt.gameObject.AddComponent<Shadow>();
-                }
-                shadow.effectColor = new Color(0f, 0f, 0f, 0.85f);
-                shadow.effectDistance = new Vector2(1.5f, -1.5f);
+                RectTransform accentRect = accentObj.GetComponent<RectTransform>();
+                accentRect.anchorMin = new Vector2(0f, 0.1f);
+                accentRect.anchorMax = new Vector2(0f, 0.9f);
+                accentRect.pivot = new Vector2(0f, 0.5f);
+                accentRect.anchoredPosition = Vector2.zero;
+                accentRect.sizeDelta = new Vector2(4f, 0f);
 
-                adjustedCount++;
+                Image accentImg = accentObj.GetComponent<Image>();
+                accentImg.raycastTarget = false;
+
+                TitleButtonStyleBehaviour style = btn.gameObject.AddComponent<TitleButtonStyleBehaviour>();
+                style.Initialize(btn, bgImg, accentImg);
+                styledCount++;
             }
 
-            ModLogger.Info(string.Format("메뉴 버튼 텍스트 가독성 보정 완료: {0}개 Text 수정", adjustedCount));
+            ModLogger.Info(string.Format("메뉴 버튼 터미널 스타일 및 호버 연출 적용 완료: {0}개 Button", styledCount));
+        }
+
+        private static void TintGadgetIcons(Transform canvasTransform)
+        {
+            Transform gadgetPanel = canvasTransform.Find("InnerLayer/MenuFrame/GadgetButtonPanel");
+            if (gadgetPanel == null)
+            {
+                ModLogger.Warn("TitleCanvas/InnerLayer/MenuFrame/GadgetButtonPanel을 찾지 못했습니다.");
+                return;
+            }
+
+            Color mutedIvory = new Color(0.847f, 0.812f, 0.686f, 1f); // #D8CFAF
+            Image[] images = gadgetPanel.GetComponentsInChildren<Image>(true);
+            int tintedCount = 0;
+
+            for (int i = 0; i < images.Length; i++)
+            {
+                Image img = images[i];
+                if (img == null) continue;
+
+                Color c = img.color;
+                img.color = new Color(mutedIvory.r, mutedIvory.g, mutedIvory.b, c.a);
+                tintedCount++;
+            }
+
+            ModLogger.Info(string.Format("STORY/CODEX 아이콘 톤 보정 완료: {0}개 Image (#D8CFAF)", tintedCount));
         }
     }
 }

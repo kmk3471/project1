@@ -22,13 +22,20 @@ namespace LobotomyUIRemake
         private static readonly HashSet<string> _exportedNames = new HashSet<string>(StringComparer.Ordinal);
 
         private static ModConfig _config;
+        private static string _modDir;
         private static string _dumpPath;
         private static string _exportDir;
         private static bool _isSettingSprite;
         private static int _totalReplacedCount;
 
+        public static string ModDir
+        {
+            get { return _modDir; }
+        }
+
         public static void Initialize(string modDir, ModConfig config)
         {
+            _modDir = modDir;
             _config = config ?? new ModConfig();
             _customTextures.Clear();
             _spriteCache.Clear();
