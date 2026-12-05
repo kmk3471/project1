@@ -216,6 +216,33 @@ namespace LobotomyUIRemake
         }
     }
 
+    public class TitleOptionRetryBehaviour : MonoBehaviour
+    {
+        private int _framesLeft = 60;
+
+        private void LateUpdate()
+        {
+            if (_framesLeft <= 0)
+            {
+                Destroy(this);
+                return;
+            }
+            _framesLeft--;
+
+            try
+            {
+                if (TitleRemake.TryReplaceOptionButton(transform))
+                {
+                    Destroy(this);
+                }
+            }
+            catch
+            {
+                Destroy(this);
+            }
+        }
+    }
+
     public class TitleButtonAreaGuardBehaviour : MonoBehaviour
     {
         private List<Image> _hiddenImages = new List<Image>();
@@ -397,6 +424,11 @@ namespace LobotomyUIRemake
                 }
 
                 ReplaceMenuButtonsWithPlates(titleCanvasObj.transform);
+                if (!IsOptionButtonReplaced(titleCanvasObj.transform) &&
+                    titleCanvasObj.GetComponent<TitleOptionRetryBehaviour>() == null)
+                {
+                    titleCanvasObj.AddComponent<TitleOptionRetryBehaviour>();
+                }
                 HideButtonAreaBlackFrames(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
 
@@ -731,6 +763,26 @@ namespace LobotomyUIRemake
                 return "Btn_Option";
             }
 
+            // EventTrigger에 OnClickOption이 연결된 경우 텍스트와 무관하게 Option 버튼으로 판별
+            EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
+            if (trigger != null && trigger.triggers != null)
+            {
+                for (int i = 0; i < trigger.triggers.Count; i++)
+                {
+                    EventTrigger.Entry entry = trigger.triggers[i];
+                    if (entry == null || entry.callback == null) continue;
+                    int count = entry.callback.GetPersistentEventCount();
+                    for (int j = 0; j < count; j++)
+                    {
+                        string methodName = entry.callback.GetPersistentMethodName(j);
+                        if (string.Equals(methodName, "OnClickOption", StringComparison.OrdinalIgnoreCase))
+                        {
+                            return "Btn_Option";
+                        }
+                    }
+                }
+            }
+
             // 로컬라이즈 전이거나 텍스트가 비어 있더라도 Option 오브젝트 하위면 매핑
             if (IsUnderObjectName(txt.transform, "Option") ||
                 IsUnderObjectName(txt.transform, "OptionButton"))
@@ -738,6 +790,50 @@ namespace LobotomyUIRemake
                 return "Btn_Option";
             }
 
+            return null;
+        }
+
+        public static bool TryReplaceOptionButton(Transform canvasTransform)
+        {
+            if (IsOptionButtonReplaced(canvasTransform)) return true;
+
+            Texture2D plateTex;
+            if (!UIReplacer.TryGetCustomTexture("Btn_Option", out plateTex) || plateTex == null)
+            {
+                return true;
+            }
+
+            NewTitleScript titleScript = UnityEngine.Object.FindObjectOfType<NewTitleScript>();
+            Text[] allTexts = canvasTransform.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < allTexts.Length; i++)
+            {
+                Text txt = allTexts[i];
+                if (string.Equals(ResolveMenuPngName(txt), "Btn_Option", StringComparison.Ordinal))
+                {
+                    ApplyPlateToMenuText(txt, "Btn_Option", plateTex, titleScript);
+                    ModLogger.Info("지연 스캔으로 OPTION 버튼 철판 PNG 교체 완료!");
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsOptionButtonReplaced(Transform canvasTransform)
+        {
+            return canvasTransform.GetComponentInChildren<TitleButtonPlateBehaviour>(true) != null &&
+                   FindDeepChildByName(canvasTransform, "LobotomyUIRemake_Btn_Option") != null;
+        }
+
+        private static Transform FindDeepChildByName(Transform parent, string name)
+        {
+            if (parent == null) return null;
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (string.Equals(child.name, name, StringComparison.Ordinal)) return child;
+                Transform found = FindDeepChildByName(child, name);
+                if (found != null) return found;
+            }
             return null;
         }
 
@@ -786,53 +882,61 @@ namespace LobotomyUIRemake
                     continue;
                 }
 
-                EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
-                EventColorSetting ecs = txt.GetComponentInParent<EventColorSetting>();
-                Button btn = txt.GetComponentInParent<Button>();
-
-                GameObject hostObj = txt.gameObject;
-                if (btn != null) hostObj = btn.gameObject;
-                else if (trigger != null) hostObj = trigger.gameObject;
-                else if (ecs != null) hostObj = ecs.gameObject;
-
-                if (hostObj.GetComponent<TitleButtonPlateBehaviour>() != null) continue;
-
-                txt.enabled = false;
-
-                GameObject plateObj = new GameObject(
-                    "LobotomyUIRemake_" + pngName,
-                    typeof(RectTransform),
-                    typeof(CanvasRenderer),
-                    typeof(Image));
-                plateObj.transform.SetParent(hostObj.transform, false);
-
-                RectTransform plateRect = plateObj.GetComponent<RectTransform>();
-                plateRect.anchorMin = new Vector2(0f, 0.5f);
-                plateRect.anchorMax = new Vector2(0f, 0.5f);
-                plateRect.pivot = new Vector2(0f, 0.5f);
-                plateRect.anchoredPosition = Vector2.zero;
-                plateRect.sizeDelta = new Vector2(250f, 60f);
-
-                Image plateImg = plateObj.GetComponent<Image>();
-                Sprite plateSprite = Sprite.Create(
-                    plateTex,
-                    new Rect(0f, 0f, plateTex.width, plateTex.height),
-                    new Vector2(0.5f, 0.5f),
-                    100f);
-                plateSprite.name = pngName + "_Runtime";
-                plateImg.sprite = plateSprite;
-                plateImg.preserveAspect = true;
-                plateImg.raycastTarget = true;
-
-                TitleButtonPlateBehaviour behaviour = hostObj.AddComponent<TitleButtonPlateBehaviour>();
-                behaviour.Initialize(pngName, plateImg, btn, titleScript);
-
-                replacedCount++;
-                ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3})",
-                    txt.text.Trim(), pngName, plateTex.width, plateTex.height));
+                if (ApplyPlateToMenuText(txt, pngName, plateTex, titleScript))
+                {
+                    replacedCount++;
+                }
             }
 
             ModLogger.Info(string.Format("타이틀 메뉴 버튼 3D 철판 교체 총 {0}개 완료", replacedCount));
+        }
+
+        private static bool ApplyPlateToMenuText(Text txt, string pngName, Texture2D plateTex, NewTitleScript titleScript)
+        {
+            EventTrigger trigger = txt.GetComponentInParent<EventTrigger>();
+            EventColorSetting ecs = txt.GetComponentInParent<EventColorSetting>();
+            Button btn = txt.GetComponentInParent<Button>();
+
+            GameObject hostObj = txt.gameObject;
+            if (btn != null) hostObj = btn.gameObject;
+            else if (trigger != null) hostObj = trigger.gameObject;
+            else if (ecs != null) hostObj = ecs.gameObject;
+
+            if (hostObj.GetComponent<TitleButtonPlateBehaviour>() != null) return false;
+
+            txt.enabled = false;
+
+            GameObject plateObj = new GameObject(
+                "LobotomyUIRemake_" + pngName,
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image));
+            plateObj.transform.SetParent(hostObj.transform, false);
+
+            RectTransform plateRect = plateObj.GetComponent<RectTransform>();
+            plateRect.anchorMin = new Vector2(0f, 0.5f);
+            plateRect.anchorMax = new Vector2(0f, 0.5f);
+            plateRect.pivot = new Vector2(0f, 0.5f);
+            plateRect.anchoredPosition = Vector2.zero;
+            plateRect.sizeDelta = new Vector2(250f, 60f);
+
+            Image plateImg = plateObj.GetComponent<Image>();
+            Sprite plateSprite = Sprite.Create(
+                plateTex,
+                new Rect(0f, 0f, plateTex.width, plateTex.height),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            plateSprite.name = pngName + "_Runtime";
+            plateImg.sprite = plateSprite;
+            plateImg.preserveAspect = true;
+            plateImg.raycastTarget = true;
+
+            TitleButtonPlateBehaviour behaviour = hostObj.AddComponent<TitleButtonPlateBehaviour>();
+            behaviour.Initialize(pngName, plateImg, btn, titleScript);
+
+            ModLogger.Info(string.Format("메뉴 버튼 철판 PNG 교체 완료: '{0}' -> {1}.png ({2}x{3})",
+                txt.text.Trim(), pngName, plateTex.width, plateTex.height));
+            return true;
         }
 
         private static void TintGadgetIcons(Transform canvasTransform)
