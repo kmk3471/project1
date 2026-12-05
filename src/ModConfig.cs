@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 
@@ -7,10 +8,14 @@ namespace LobotomyUIRemake
     public class ModConfig
     {
         public bool DumpSpriteNames { get; set; }
+        public bool ExportReferenceSprites { get; set; }
+        public HashSet<string> ExportSpriteNames { get; private set; }
 
         public ModConfig()
         {
             DumpSpriteNames = false;
+            ExportReferenceSprites = false;
+            ExportSpriteNames = new HashSet<string>(StringComparer.Ordinal);
         }
 
         public static ModConfig Load(string modDir)
@@ -49,9 +54,35 @@ namespace LobotomyUIRemake
                             config.DumpSpriteNames = parsed;
                         }
                     }
+                    else if (string.Equals(key, "ExportReferenceSprites", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed))
+                        {
+                            config.ExportReferenceSprites = parsed;
+                        }
+                    }
+                    else if (string.Equals(key, "ExportSpriteNames", StringComparison.OrdinalIgnoreCase))
+                    {
+                        config.ExportSpriteNames.Clear();
+                        if (!string.IsNullOrEmpty(val))
+                        {
+                            string[] items = val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                            for (int j = 0; j < items.Length; j++)
+                            {
+                                string item = items[j].Trim();
+                                if (!string.IsNullOrEmpty(item))
+                                {
+                                    config.ExportSpriteNames.Add(item);
+                                }
+                            }
+                        }
+                    }
                 }
 
-                ModLogger.Info(string.Format("설정 로드 완료: DumpSpriteNames={0}", config.DumpSpriteNames));
+                ModLogger.Info(string.Format(
+                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개",
+                    config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count));
             }
             catch (Exception ex)
             {

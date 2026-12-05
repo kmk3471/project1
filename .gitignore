@@ -13,3 +13,6 @@ mod_log.txt
 
 # Temporary test PNGs & custom UI images
 CustomUI/*.png
+
+# Extracted reference original sprites (copyright protection)
+_ReferenceOriginals/

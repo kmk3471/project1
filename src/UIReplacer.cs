@@ -19,9 +19,11 @@ namespace LobotomyUIRemake
         private static readonly HashSet<int> _createdSpriteIds = new HashSet<int>();
         private static readonly HashSet<string> _dumpedKeys = new HashSet<string>(StringComparer.Ordinal);
         private static readonly HashSet<string> _loggedReplacements = new HashSet<string>(StringComparer.Ordinal);
+        private static readonly HashSet<string> _exportedNames = new HashSet<string>(StringComparer.Ordinal);
 
         private static ModConfig _config;
         private static string _dumpPath;
+        private static string _exportDir;
         private static bool _isSettingSprite;
         private static int _totalReplacedCount;
 
@@ -33,11 +35,17 @@ namespace LobotomyUIRemake
             _createdSpriteIds.Clear();
             _dumpedKeys.Clear();
             _loggedReplacements.Clear();
+            _exportedNames.Clear();
             _totalReplacedCount = 0;
 
             if (_config.DumpSpriteNames)
             {
                 InitDumpFile(modDir);
+            }
+
+            if (_config.ExportReferenceSprites && _config.ExportSpriteNames.Count > 0)
+            {
+                InitExportDir(modDir);
             }
 
             LoadCustomTextures(modDir);
@@ -61,6 +69,24 @@ namespace LobotomyUIRemake
             {
                 ModLogger.Error("dumped_sprites.txt 초기화 실패", ex);
                 _dumpPath = null;
+            }
+        }
+
+        private static void InitExportDir(string modDir)
+        {
+            try
+            {
+                _exportDir = Path.Combine(modDir, "_ReferenceOriginals");
+                if (!Directory.Exists(_exportDir))
+                {
+                    Directory.CreateDirectory(_exportDir);
+                }
+                ModLogger.Info("원본 밑그림 추출 폴더 준비 완료: " + _exportDir);
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("_ReferenceOriginals 폴더 생성 실패", ex);
+                _exportDir = null;
             }
         }
 
@@ -112,6 +138,7 @@ namespace LobotomyUIRemake
 
                         tex.name = spriteName;
                         tex.wrapMode = TextureWrapMode.Clamp;
+                        tex.filterMode = FilterMode.Bilinear;
                         UnityEngine.Object.DontDestroyOnLoad(tex);
 
                         _customTextures[spriteName] = tex;
@@ -177,13 +204,22 @@ namespace LobotomyUIRemake
                     DumpSpriteInfo(img, orig);
                 }
 
+                if (_config != null &&
+                    _config.ExportReferenceSprites &&
+                    !string.IsNullOrEmpty(_exportDir) &&
+                    _config.ExportSpriteNames.Contains(orig.name))
+                {
+                    TryExportReferenceSprite(orig);
+                }
+
                 Texture2D customTex;
                 if (!_customTextures.TryGetValue(orig.name, out customTex) || customTex == null)
                 {
                     return;
                 }
 
-                Sprite replacement = GetOrCreateSprite(orig, customTex);
+                float scale;
+                Sprite replacement = GetOrCreateSprite(orig, customTex, out scale);
                 if (replacement == null) return;
 
                 _isSettingSprite = true;
@@ -199,8 +235,9 @@ namespace LobotomyUIRemake
 
                     if (_loggedReplacements.Add(orig.name))
                     {
-                        ModLogger.Info(string.Format("UI 이미지 교체됨: '{0}' -> {1}x{2} (active={3}, 누적 {4}건)",
-                            orig.name, customTex.width, customTex.height, img.gameObject.activeInHierarchy, _totalReplacedCount));
+                        ModLogger.Info(string.Format(
+                            "UI 이미지 교체됨: '{0}' -> {1}x{2} (scale={3:F2}x, active={4}, 누적 {5}건)",
+                            orig.name, customTex.width, customTex.height, scale, img.gameObject.activeInHierarchy, _totalReplacedCount));
                     }
                 }
                 finally
@@ -214,8 +251,13 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static Sprite GetOrCreateSprite(Sprite orig, Texture2D customTex)
+        private static Sprite GetOrCreateSprite(Sprite orig, Texture2D customTex, out float avgScale)
         {
+            Rect origRect = orig.rect;
+            float scaleX = origRect.width > 0f ? (float)customTex.width / origRect.width : 1f;
+            float scaleY = origRect.height > 0f ? (float)customTex.height / origRect.height : 1f;
+            avgScale = (scaleX + scaleY) * 0.5f;
+
             string cacheKey = string.Format("{0}_{1}", orig.GetInstanceID(), customTex.name);
             Sprite cached;
             if (_spriteCache.TryGetValue(cacheKey, out cached) && cached != null)
@@ -223,21 +265,28 @@ namespace LobotomyUIRemake
                 return cached;
             }
 
-            Rect origRect = orig.rect;
             Vector2 normPivot = new Vector2(0.5f, 0.5f);
             if (origRect.width > 0f && origRect.height > 0f)
             {
                 normPivot = new Vector2(orig.pivot.x / origRect.width, orig.pivot.y / origRect.height);
             }
 
-            Vector4 border = ClampBorder(orig.border, customTex.width, customTex.height);
-            float ppu = orig.pixelsPerUnit > 0f ? orig.pixelsPerUnit : 100f;
+            Vector4 origBorder = orig.border;
+            Vector4 scaledBorder = new Vector4(
+                origBorder.x * scaleX,
+                origBorder.y * scaleY,
+                origBorder.z * scaleX,
+                origBorder.w * scaleY);
+            Vector4 border = ClampBorder(scaledBorder, customTex.width, customTex.height);
+
+            float basePpu = orig.pixelsPerUnit > 0f ? orig.pixelsPerUnit : 100f;
+            float scaledPpu = basePpu * avgScale;
 
             Sprite created = Sprite.Create(
                 customTex,
                 new Rect(0f, 0f, customTex.width, customTex.height),
                 normPivot,
-                ppu,
+                scaledPpu,
                 0,
                 SpriteMeshType.FullRect,
                 border);
@@ -254,6 +303,83 @@ namespace LobotomyUIRemake
             _createdSpriteIds.Add(created.GetInstanceID());
             _spriteCache[cacheKey] = created;
             return created;
+        }
+
+        private static void TryExportReferenceSprite(Sprite orig)
+        {
+            if (orig == null || string.IsNullOrEmpty(orig.name)) return;
+            if (_exportedNames.Contains(orig.name)) return;
+
+            string outPath = Path.Combine(_exportDir, orig.name + ".png");
+            if (File.Exists(outPath))
+            {
+                _exportedNames.Add(orig.name);
+                return;
+            }
+
+            Texture2D srcTex = orig.texture;
+            if (srcTex == null)
+            {
+                _exportedNames.Add(orig.name);
+                ModLogger.Warn("원본 텍스처가 null이어서 추출할 수 없습니다: " + orig.name);
+                return;
+            }
+
+            Rect texRect = orig.textureRect;
+            int rx = Mathf.Clamp(Mathf.RoundToInt(texRect.x), 0, srcTex.width);
+            int ry = Mathf.Clamp(Mathf.RoundToInt(texRect.y), 0, srcTex.height);
+            int rw = Mathf.Clamp(Mathf.RoundToInt(texRect.width), 0, srcTex.width - rx);
+            int rh = Mathf.Clamp(Mathf.RoundToInt(texRect.height), 0, srcTex.height - ry);
+
+            if (rw <= 0 || rh <= 0)
+            {
+                _exportedNames.Add(orig.name);
+                ModLogger.Warn(string.Format("원본 sprite.textureRect 크기가 0입니다: {0}", orig.name));
+                return;
+            }
+
+            RenderTexture rt = null;
+            RenderTexture prevActive = RenderTexture.active;
+            Texture2D outTex = null;
+
+            try
+            {
+                rt = RenderTexture.GetTemporary(srcTex.width, srcTex.height, 0, RenderTextureFormat.Default, RenderTextureReadWrite.Default);
+                Graphics.Blit(srcTex, rt);
+                RenderTexture.active = rt;
+
+                outTex = new Texture2D(rw, rh, TextureFormat.RGBA32, false);
+                outTex.ReadPixels(new Rect(rx, ry, rw, rh), 0, 0);
+                outTex.Apply();
+
+                byte[] pngBytes = ImageConversion.EncodeToPNG(outTex);
+                if (pngBytes == null || pngBytes.Length == 0)
+                {
+                    ModLogger.Warn("PNG 인코딩 실패: " + orig.name);
+                    return;
+                }
+
+                File.WriteAllBytes(outPath, pngBytes);
+                _exportedNames.Add(orig.name);
+                ModLogger.Info(string.Format("원본 밑그림 추출 완료: {0}.png ({1}x{2})", orig.name, rw, rh));
+            }
+            catch (Exception ex)
+            {
+                _exportedNames.Add(orig.name);
+                ModLogger.Error("원본 밑그림 추출 실패: " + orig.name, ex);
+            }
+            finally
+            {
+                RenderTexture.active = prevActive;
+                if (rt != null)
+                {
+                    RenderTexture.ReleaseTemporary(rt);
+                }
+                if (outTex != null)
+                {
+                    UnityEngine.Object.Destroy(outTex);
+                }
+            }
         }
 
         private static Vector4 ClampBorder(Vector4 border, int texWidth, int texHeight)
