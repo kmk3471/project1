@@ -431,6 +431,7 @@ namespace LobotomyUIRemake
                 }
                 HideButtonAreaBlackFrames(titleCanvasObj.transform);
                 TintGadgetIcons(titleCanvasObj.transform);
+                LogTitleLogoDiagnostics(titleCanvasObj.transform);
 
                 ModLogger.Info("NewTitleScene 3D 시설 리메이크 타이틀 적용 완료!");
             }
@@ -740,7 +741,7 @@ namespace LobotomyUIRemake
         private static string ResolveMenuPngName(Text txt)
         {
             if (txt == null) return null;
-            if (IsUnderObjectName(txt.transform, "LanguageOption") ||
+            if (IsUnderObjectName(txt.transform, "ListParent") ||
                 IsUnderObjectName(txt.transform, "ResetOption") ||
                 IsUnderObjectName(txt.transform, "FontViewerRoot") ||
                 IsUnderObjectName(txt.transform, "TutorialPanel") ||
@@ -759,6 +760,14 @@ namespace LobotomyUIRemake
             if (upper == "EXIT" || upper == "나가기" || upper == "게임 종료") return "Btn_Exit";
             if (upper.Contains("OPTION") || upper.Contains("SETTING") || upper.Contains("CONFIG") ||
                 upper.Contains("옵션") || upper == "설정")
+            {
+                return "Btn_Option";
+            }
+
+            // ButtonArea/LanguageOption은 실제 OPTION 버튼이므로 내부의 'LANGUAGE' 또는 'OPTION' 텍스트를 Btn_Option으로 매핑
+            if (IsUnderObjectName(txt.transform, "ButtonArea") &&
+                IsUnderObjectName(txt.transform, "LanguageOption") &&
+                string.Equals(txt.gameObject.name, "Text", StringComparison.OrdinalIgnoreCase))
             {
                 return "Btn_Option";
             }
@@ -791,6 +800,38 @@ namespace LobotomyUIRemake
             }
 
             return null;
+        }
+
+        private static void LogTitleLogoDiagnostics(Transform canvasTransform)
+        {
+            string[] roots = new string[] { "InnerLayer/LogoAnim", "InnerLayer/TitleName" };
+            for (int r = 0; r < roots.Length; r++)
+            {
+                Transform root = canvasTransform.Find(roots[r]);
+                if (root == null) continue;
+
+                Image[] imgs = root.GetComponentsInChildren<Image>(true);
+                for (int i = 0; i < imgs.Length; i++)
+                {
+                    Image im = imgs[i];
+                    if (im == null) continue;
+                    string spName = im.sprite != null ? im.sprite.name : "null";
+                    string spSize = im.sprite != null
+                        ? string.Format("{0}x{1}", Mathf.RoundToInt(im.sprite.rect.width), Mathf.RoundToInt(im.sprite.rect.height))
+                        : "0x0";
+                    ModLogger.Info(string.Format("[타이틀로고진단] Image: {0}/{1} | active={2} | sprite='{3}' ({4})",
+                        roots[r], im.gameObject.name, im.gameObject.activeInHierarchy, spName, spSize));
+                }
+
+                Text[] txts = root.GetComponentsInChildren<Text>(true);
+                for (int i = 0; i < txts.Length; i++)
+                {
+                    Text tx = txts[i];
+                    if (tx == null) continue;
+                    ModLogger.Info(string.Format("[타이틀로고진단] Text: {0}/{1} | active={2} | text='{3}'",
+                        roots[r], tx.gameObject.name, tx.gameObject.activeInHierarchy, tx.text));
+                }
+            }
         }
 
         public static bool TryReplaceOptionButton(Transform canvasTransform)
