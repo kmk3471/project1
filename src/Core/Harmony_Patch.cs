@@ -26,7 +26,7 @@ namespace LobotomyUIRemake
                 HarmonyInstance harmony = HarmonyInstance.Create("com.user.lobotomyuiremake");
 
                 UIReplacer.Initialize(ModDir, Config, harmony);
-                WorldSpriteReplacer.Initialize(Config, harmony);
+                WorldSpriteReplacer.Initialize(ModDir, Config, harmony);
                 OptimizeModule.Initialize(Config, harmony);
                 AbnormalityModule.Initialize(Config, harmony);
 

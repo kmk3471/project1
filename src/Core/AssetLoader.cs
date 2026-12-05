@@ -7,7 +7,10 @@ namespace LobotomyUIRemake
 {
     public static class AssetLoader
     {
-        private static readonly Dictionary<string, Texture2D> _customTextures =
+        private static readonly Dictionary<string, Texture2D> _customUiTextures =
+            new Dictionary<string, Texture2D>(StringComparer.Ordinal);
+
+        private static readonly Dictionary<string, Texture2D> _customWorldTextures =
             new Dictionary<string, Texture2D>(StringComparer.Ordinal);
 
         private static readonly Dictionary<string, Sprite> _spriteCache =
@@ -17,42 +20,48 @@ namespace LobotomyUIRemake
 
         public static void Initialize(string modDir)
         {
-            _customTextures.Clear();
+            _customUiTextures.Clear();
+            _customWorldTextures.Clear();
             _spriteCache.Clear();
             _createdSpriteIds.Clear();
 
-            string customUiDir = Path.Combine(modDir, "CustomUI");
+            LoadFolderPngs(Path.Combine(modDir, "CustomUI"), _customUiTextures, "CustomUI");
+            LoadFolderPngs(Path.Combine(modDir, "CustomWorld"), _customWorldTextures, "CustomWorld");
+        }
+
+        private static void LoadFolderPngs(string folderPath, Dictionary<string, Texture2D> targetDict, string label)
+        {
             try
             {
-                if (!Directory.Exists(customUiDir))
+                if (!Directory.Exists(folderPath))
                 {
-                    Directory.CreateDirectory(customUiDir);
-                    ModLogger.Info("CustomUI 폴더가 없어 새로 생성했습니다: " + customUiDir);
+                    Directory.CreateDirectory(folderPath);
+                    ModLogger.Info(string.Format("{0} 폴더가 없어 새로 생성했습니다: {1}", label, folderPath));
                     return;
                 }
 
-                string[] files = Directory.GetFiles(customUiDir, "*.png", SearchOption.AllDirectories);
-                ModLogger.Info(string.Format("CustomUI 폴더에서 PNG 파일 {0}개 발견.", files.Length));
+                string[] files = Directory.GetFiles(folderPath, "*.png", SearchOption.AllDirectories);
+                ModLogger.Info(string.Format("{0} 폴더에서 PNG 파일 {1}개 발견.", label, files.Length));
 
                 for (int i = 0; i < files.Length; i++)
                 {
-                    LoadSinglePng(files[i]);
+                    LoadSinglePng(files[i], targetDict);
                 }
             }
             catch (Exception ex)
             {
-                ModLogger.Error("CustomUI 폴더 스캔 중 오류", ex);
+                ModLogger.Error(label + " 폴더 스캔 중 오류", ex);
             }
         }
 
-        private static void LoadSinglePng(string filePath)
+        private static void LoadSinglePng(string filePath, Dictionary<string, Texture2D> targetDict)
         {
             try
             {
                 string spriteName = Path.GetFileNameWithoutExtension(filePath);
                 if (string.IsNullOrEmpty(spriteName)) return;
 
-                if (_customTextures.ContainsKey(spriteName))
+                if (targetDict.ContainsKey(spriteName))
                 {
                     ModLogger.Warn(string.Format("중복된 PNG 이름 무시됨: {0} ({1})", spriteName, filePath));
                     return;
@@ -80,7 +89,7 @@ namespace LobotomyUIRemake
                 tex.filterMode = FilterMode.Bilinear;
                 UnityEngine.Object.DontDestroyOnLoad(tex);
 
-                _customTextures[spriteName] = tex;
+                targetDict[spriteName] = tex;
                 ModLogger.Info(string.Format("PNG 로드 성공: {0}.png ({1}x{2}, format={3})",
                     spriteName, tex.width, tex.height, tex.format));
             }
@@ -97,7 +106,17 @@ namespace LobotomyUIRemake
                 tex = null;
                 return false;
             }
-            return _customTextures.TryGetValue(spriteName, out tex) && tex != null;
+            return _customUiTextures.TryGetValue(spriteName, out tex) && tex != null;
+        }
+
+        public static bool TryGetWorldTexture(string spriteName, out Texture2D tex)
+        {
+            if (string.IsNullOrEmpty(spriteName))
+            {
+                tex = null;
+                return false;
+            }
+            return _customWorldTextures.TryGetValue(spriteName, out tex) && tex != null;
         }
 
         public static bool IsCreatedSprite(Sprite sprite)
@@ -130,17 +149,19 @@ namespace LobotomyUIRemake
             float scaleY = origRect.height > 0f ? (float)customTex.height / origRect.height : 1f;
             avgScale = (scaleX + scaleY) * 0.5f;
 
-            string cacheKey = string.Format("{0}_{1}", orig.GetInstanceID(), customTex.name);
-            Sprite cached;
-            if (_spriteCache.TryGetValue(cacheKey, out cached) && cached != null)
-            {
-                return cached;
-            }
-
+            float basePpu = orig.pixelsPerUnit > 0f ? orig.pixelsPerUnit : 100f;
             Vector2 normPivot = new Vector2(0.5f, 0.5f);
             if (origRect.width > 0f && origRect.height > 0f)
             {
                 normPivot = new Vector2(orig.pivot.x / origRect.width, orig.pivot.y / origRect.height);
+            }
+
+            string cacheKey = string.Format("{0}_{1:F2}_{2:F3}_{3:F3}_{4}",
+                orig.name, basePpu, normPivot.x, normPivot.y, customTex.name);
+            Sprite cached;
+            if (_spriteCache.TryGetValue(cacheKey, out cached) && cached != null)
+            {
+                return cached;
             }
 
             Vector4 origBorder = orig.border;
@@ -150,8 +171,6 @@ namespace LobotomyUIRemake
                 origBorder.z * scaleX,
                 origBorder.w * scaleY);
             Vector4 border = ClampBorder(scaledBorder, customTex.width, customTex.height);
-
-            float basePpu = orig.pixelsPerUnit > 0f ? orig.pixelsPerUnit : 100f;
             float scaledPpu = basePpu * avgScale;
 
             Sprite created = Sprite.Create(

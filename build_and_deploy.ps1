@@ -52,10 +52,12 @@ Write-Host "[2/2] 게임 BaseMods 폴더로 배포 중..."
 New-Item -ItemType Directory -Path $DeployDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $DeployDir "Info") -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $DeployDir "CustomUI") -Force | Out-Null
+New-Item -ItemType Directory -Path (Join-Path $DeployDir "CustomWorld") -Force | Out-Null
 
 Copy-Item -Path $OutDll -Destination (Join-Path $DeployDir "LobotomyUIRemake.dll") -Force
 Copy-Item -Path (Join-Path $ProjectDir "Info\*") -Destination (Join-Path $DeployDir "Info") -Recurse -Force
 Copy-Item -Path (Join-Path $ProjectDir "config.txt") -Destination (Join-Path $DeployDir "config.txt") -Force
 Copy-Item -Path (Join-Path $ProjectDir "CustomUI\*") -Destination (Join-Path $DeployDir "CustomUI") -Recurse -Force
+Copy-Item -Path (Join-Path $ProjectDir "CustomWorld\*") -Destination (Join-Path $DeployDir "CustomWorld") -Recurse -Force
 
 Write-Host "배포 완료: $DeployDir"

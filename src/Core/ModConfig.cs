@@ -14,6 +14,7 @@ namespace LobotomyUIRemake
         public bool EnableAbnormalities { get; set; }
 
         public bool DumpSpriteNames { get; set; }
+        public bool DumpWorldSprites { get; set; }
         public bool ExportReferenceSprites { get; set; }
         public HashSet<string> ExportSpriteNames { get; private set; }
 
@@ -31,6 +32,7 @@ namespace LobotomyUIRemake
             EnableAbnormalities = false;
 
             DumpSpriteNames = false;
+            DumpWorldSprites = false;
             ExportReferenceSprites = false;
             ExportSpriteNames = new HashSet<string>(StringComparer.Ordinal);
 
@@ -94,6 +96,11 @@ namespace LobotomyUIRemake
                         bool parsed;
                         if (bool.TryParse(val, out parsed)) config.DumpSpriteNames = parsed;
                     }
+                    else if (string.Equals(key, "DumpWorldSprites", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.DumpWorldSprites = parsed;
+                    }
                     else if (string.Equals(key, "ExportReferenceSprites", StringComparison.OrdinalIgnoreCase))
                     {
                         bool parsed;
@@ -145,9 +152,9 @@ namespace LobotomyUIRemake
                 }
 
                 ModLogger.Info(string.Format(
-                    "설정 로드 완료: Title={0}, InGame={1}, Opt={2}, Abno={3}, Dump={4}, Export={5}({6}개), TitleOffset=({7},{8},{9}), GroupY=({10},{11})",
+                    "설정 로드 완료: Title={0}, InGame={1}, Opt={2}, Abno={3}, DumpUI={4}, DumpWorld={5}, Export={6}({7}개), TitleOffset=({8},{9},{10}), GroupY=({11},{12})",
                     config.EnableTitleRemake, config.EnableInGameVisual, config.EnableOptimization, config.EnableAbnormalities,
-                    config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
+                    config.DumpSpriteNames, config.DumpWorldSprites, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
                     config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale,
                     config.LogoGroupOffsetY, config.MenuGroupOffsetY));
             }

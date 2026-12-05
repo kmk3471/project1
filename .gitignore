@@ -9,10 +9,13 @@ obj/
 
 # Runtime logs & sprite dumps
 dumped_sprites.txt
+dumped_world_sprites.txt
 mod_log.txt
 
-# Temporary test PNGs & custom UI images
+# Temporary test PNGs & custom UI/World images
 CustomUI/*.png
+CustomWorld/*.png
+CustomWorld/**/*.png
 
 # Extracted reference original sprites (copyright protection)
 _ReferenceOriginals/
