@@ -60,15 +60,25 @@ namespace LobotomyUIRemake
         private static readonly Color AccentColor = new Color(0.851f, 0.169f, 0.169f, 1f);    // #D92B2B
         private static readonly Color ActiveTextNormal = new Color(0.949f, 0.937f, 0.894f, 1f); // #F2EFE4
         private static readonly Color ActiveTextHover = Color.white;                            // #FFFFFF
-        private static readonly Color DisabledTextColor = new Color(0.424f, 0.459f, 0.490f, 1f); // #6C757D
+        private static readonly Color DisabledTextColor = new Color(0.478f, 0.510f, 0.533f, 1f); // #7A8288
         private static readonly Color ShadowNormal = new Color(0f, 0f, 0f, 0.85f);
-        private static readonly Color ShadowHoverRed = new Color(0.851f, 0.169f, 0.169f, 0.65f);
+        private static readonly Color ShadowHoverRed = new Color(0.851f, 0.169f, 0.169f, 0.75f);
 
         public void Initialize(Button button, Image bgImage, Image accentImage)
         {
             _button = button;
             _bgImage = bgImage;
             _accentImage = accentImage;
+
+            if (_button != null)
+            {
+                ColorBlock cb = _button.colors;
+                cb.normalColor = Color.white;
+                cb.highlightedColor = Color.white;
+                cb.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+                cb.disabledColor = new Color(0.55f, 0.58f, 0.60f, 1f);
+                _button.colors = cb;
+            }
 
             _texts = GetComponentsInChildren<Text>(true);
             _shadows = new Shadow[_texts.Length];
@@ -122,8 +132,13 @@ namespace LobotomyUIRemake
             if (Mathf.Abs(_hoverWeight - target) > 0.001f)
             {
                 _hoverWeight = Mathf.MoveTowards(_hoverWeight, target, Time.unscaledDeltaTime * 8f);
-                ApplyVisuals(_hoverWeight);
             }
+        }
+
+        private void LateUpdate()
+        {
+            // 원래 버튼의 ColorBlock/스크립트가 매 프레임 Text.color를 덮어쓰는 것을 방지
+            ApplyVisuals(_hoverWeight);
         }
 
         private void ApplyVisuals(float w)
@@ -155,7 +170,7 @@ namespace LobotomyUIRemake
                 Color targetColor = interactable
                     ? Color.Lerp(ActiveTextNormal, ActiveTextHover, w)
                     : DisabledTextColor;
-                targetColor.a = origAlpha;
+                targetColor.a = interactable ? 1f : origAlpha;
                 txt.color = targetColor;
 
                 if (_shadows[i] != null)
@@ -457,6 +472,10 @@ namespace LobotomyUIRemake
                 Button btn = buttons[i];
                 if (btn == null || btn.GetComponent<TitleButtonStyleBehaviour>() != null) continue;
 
+                RectTransform btnRect = btn.GetComponent<RectTransform>();
+                float barWidth = btnRect != null ? Mathf.Max(260f, btnRect.rect.width) : 260f;
+                float barHeight = btnRect != null ? Mathf.Max(38f, btnRect.rect.height) : 38f;
+
                 GameObject bgObj = new GameObject(
                     "LobotomyUIRemake_BtnBg",
                     typeof(RectTransform),
@@ -466,10 +485,11 @@ namespace LobotomyUIRemake
                 bgObj.transform.SetAsFirstSibling();
 
                 RectTransform bgRect = bgObj.GetComponent<RectTransform>();
-                bgRect.anchorMin = Vector2.zero;
-                bgRect.anchorMax = Vector2.one;
-                bgRect.offsetMin = Vector2.zero;
-                bgRect.offsetMax = Vector2.zero;
+                bgRect.anchorMin = new Vector2(0f, 0.5f);
+                bgRect.anchorMax = new Vector2(0f, 0.5f);
+                bgRect.pivot = new Vector2(0f, 0.5f);
+                bgRect.anchoredPosition = Vector2.zero;
+                bgRect.sizeDelta = new Vector2(barWidth, barHeight);
 
                 Image bgImg = bgObj.GetComponent<Image>();
                 bgImg.raycastTarget = false;
@@ -479,12 +499,11 @@ namespace LobotomyUIRemake
                     typeof(RectTransform),
                     typeof(CanvasRenderer),
                     typeof(Image));
-                accentObj.transform.SetParent(btn.transform, false);
-                accentObj.transform.SetSiblingIndex(1);
+                accentObj.transform.SetParent(bgObj.transform, false);
 
                 RectTransform accentRect = accentObj.GetComponent<RectTransform>();
-                accentRect.anchorMin = new Vector2(0f, 0.1f);
-                accentRect.anchorMax = new Vector2(0f, 0.9f);
+                accentRect.anchorMin = new Vector2(0f, 0f);
+                accentRect.anchorMax = new Vector2(0f, 1f);
                 accentRect.pivot = new Vector2(0f, 0.5f);
                 accentRect.anchoredPosition = Vector2.zero;
                 accentRect.sizeDelta = new Vector2(4f, 0f);
