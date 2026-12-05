@@ -8,9 +8,15 @@ namespace LobotomyUIRemake
 {
     public class ModConfig
     {
+        public bool EnableTitleRemake { get; set; }
+        public bool EnableInGameVisual { get; set; }
+        public bool EnableOptimization { get; set; }
+        public bool EnableAbnormalities { get; set; }
+
         public bool DumpSpriteNames { get; set; }
         public bool ExportReferenceSprites { get; set; }
         public HashSet<string> ExportSpriteNames { get; private set; }
+
         public float TitleTextOffsetX { get; set; }
         public float TitleTextOffsetY { get; set; }
         public float TitleTextScale { get; set; }
@@ -19,9 +25,15 @@ namespace LobotomyUIRemake
 
         public ModConfig()
         {
+            EnableTitleRemake = true;
+            EnableInGameVisual = true;
+            EnableOptimization = false;
+            EnableAbnormalities = false;
+
             DumpSpriteNames = false;
             ExportReferenceSprites = false;
             ExportSpriteNames = new HashSet<string>(StringComparer.Ordinal);
+
             TitleTextOffsetX = -50f;
             TitleTextOffsetY = 15f;
             TitleTextScale = 1.0f;
@@ -57,21 +69,35 @@ namespace LobotomyUIRemake
                     string key = raw.Substring(0, eqIndex).Trim();
                     string val = raw.Substring(eqIndex + 1).Trim();
 
-                    if (string.Equals(key, "DumpSpriteNames", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(key, "EnableTitleRemake", StringComparison.OrdinalIgnoreCase))
                     {
                         bool parsed;
-                        if (bool.TryParse(val, out parsed))
-                        {
-                            config.DumpSpriteNames = parsed;
-                        }
+                        if (bool.TryParse(val, out parsed)) config.EnableTitleRemake = parsed;
+                    }
+                    else if (string.Equals(key, "EnableInGameVisual", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.EnableInGameVisual = parsed;
+                    }
+                    else if (string.Equals(key, "EnableOptimization", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.EnableOptimization = parsed;
+                    }
+                    else if (string.Equals(key, "EnableAbnormalities", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.EnableAbnormalities = parsed;
+                    }
+                    else if (string.Equals(key, "DumpSpriteNames", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.DumpSpriteNames = parsed;
                     }
                     else if (string.Equals(key, "ExportReferenceSprites", StringComparison.OrdinalIgnoreCase))
                     {
                         bool parsed;
-                        if (bool.TryParse(val, out parsed))
-                        {
-                            config.ExportReferenceSprites = parsed;
-                        }
+                        if (bool.TryParse(val, out parsed)) config.ExportReferenceSprites = parsed;
                     }
                     else if (string.Equals(key, "ExportSpriteNames", StringComparison.OrdinalIgnoreCase))
                     {
@@ -82,10 +108,7 @@ namespace LobotomyUIRemake
                             for (int j = 0; j < items.Length; j++)
                             {
                                 string item = items[j].Trim();
-                                if (!string.IsNullOrEmpty(item))
-                                {
-                                    config.ExportSpriteNames.Add(item);
-                                }
+                                if (!string.IsNullOrEmpty(item)) config.ExportSpriteNames.Add(item);
                             }
                         }
                     }
@@ -93,46 +116,37 @@ namespace LobotomyUIRemake
                     {
                         float parsed;
                         if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                        {
                             config.TitleTextOffsetX = parsed;
-                        }
                     }
                     else if (string.Equals(key, "TitleTextOffsetY", StringComparison.OrdinalIgnoreCase))
                     {
                         float parsed;
                         if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                        {
                             config.TitleTextOffsetY = parsed;
-                        }
                     }
                     else if (string.Equals(key, "TitleTextScale", StringComparison.OrdinalIgnoreCase))
                     {
                         float parsed;
                         if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && parsed > 0.05f)
-                        {
                             config.TitleTextScale = parsed;
-                        }
                     }
                     else if (string.Equals(key, "LogoGroupOffsetY", StringComparison.OrdinalIgnoreCase))
                     {
                         float parsed;
                         if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                        {
                             config.LogoGroupOffsetY = parsed;
-                        }
                     }
                     else if (string.Equals(key, "MenuGroupOffsetY", StringComparison.OrdinalIgnoreCase))
                     {
                         float parsed;
                         if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                        {
                             config.MenuGroupOffsetY = parsed;
-                        }
                     }
                 }
 
                 ModLogger.Info(string.Format(
-                    "설정 로드 완료: DumpSpriteNames={0}, ExportReferenceSprites={1}, ExportSpriteNames={2}개, TitleTextOffset=({3},{4}), Scale={5}, GroupOffsetY=({6},{7})",
+                    "설정 로드 완료: Title={0}, InGame={1}, Opt={2}, Abno={3}, Dump={4}, Export={5}({6}개), TitleOffset=({7},{8},{9}), GroupY=({10},{11})",
+                    config.EnableTitleRemake, config.EnableInGameVisual, config.EnableOptimization, config.EnableAbnormalities,
                     config.DumpSpriteNames, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
                     config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale,
                     config.LogoGroupOffsetY, config.MenuGroupOffsetY));

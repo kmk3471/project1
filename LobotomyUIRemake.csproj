@@ -64,11 +64,17 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="src\Harmony_Patch.cs" />
-    <Compile Include="src\ModConfig.cs" />
-    <Compile Include="src\ModLogger.cs" />
-    <Compile Include="src\TitleRemake.cs" />
-    <Compile Include="src\UIReplacer.cs" />
+    <Compile Include="src\Core\AssetLoader.cs" />
+    <Compile Include="src\Core\Harmony_Patch.cs" />
+    <Compile Include="src\Core\ModConfig.cs" />
+    <Compile Include="src\Core\ModLogger.cs" />
+    <Compile Include="src\Visual\UIReplacer.cs" />
+    <Compile Include="src\Visual\WorldSpriteReplacer.cs" />
+    <Compile Include="src\Visual\Title\TitleButtonManager.cs" />
+    <Compile Include="src\Visual\Title\TitleEffects.cs" />
+    <Compile Include="src\Visual\Title\TitleRemake.cs" />
+    <Compile Include="src\Optimize\OptimizeModule.cs" />
+    <Compile Include="src\Abnormalities\AbnormalityModule.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -26,7 +26,7 @@ if (-not (Test-Path $OutDir)) {
 }
 
 Write-Host "[1/2] LobotomyUIRemake.dll 빌드 중 (.NET 3.5)..."
-$csFiles = Get-ChildItem (Join-Path $ProjectDir "src") -Filter "*.cs" | ForEach-Object { $_.FullName }
+$csFiles = Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter "*.cs" | ForEach-Object { $_.FullName }
 
 & $Csc /nologo /target:library /optimize+ /noconfig /nostdlib `
     "/out:$OutDll" `
