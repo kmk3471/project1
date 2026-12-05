@@ -67,6 +67,7 @@
     <Compile Include="src\Harmony_Patch.cs" />
     <Compile Include="src\ModConfig.cs" />
     <Compile Include="src\ModLogger.cs" />
+    <Compile Include="src\TitleRemake.cs" />
     <Compile Include="src\UIReplacer.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

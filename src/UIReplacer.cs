@@ -157,11 +157,26 @@ namespace LobotomyUIRemake
             }
         }
 
+        public static bool TryGetCustomTexture(string spriteName, out Texture2D tex)
+        {
+            if (string.IsNullOrEmpty(spriteName))
+            {
+                tex = null;
+                return false;
+            }
+            return _customTextures.TryGetValue(spriteName, out tex) && tex != null;
+        }
+
         public static void ProcessScene(Scene scene)
         {
             try
             {
                 if (!scene.IsValid()) return;
+
+                if (string.Equals(scene.name, "NewTitleScene", StringComparison.Ordinal))
+                {
+                    TitleRemake.Apply(scene);
+                }
 
                 int beforeCount = _totalReplacedCount;
                 Image[] images = Resources.FindObjectsOfTypeAll<Image>();
