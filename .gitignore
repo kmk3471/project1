@@ -1,0 +1,15 @@
+# Build outputs & IDE caches
+bin/
+obj/
+.vs/
+*.dll
+*.pdb
+*.user
+*.suo
+
+# Runtime logs & sprite dumps
+dumped_sprites.txt
+mod_log.txt
+
+# Temporary test PNGs & custom UI images
+CustomUI/*.png

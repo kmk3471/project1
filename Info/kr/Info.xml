@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<info>
+  <name>Lobotomy UI 리메이크</name>
+  <descs>
+    <desc>CustomUI 폴더에 넣은 커스텀 PNG 파일로 게임 내 UI 이미지를 자동 교체하는 모드입니다.</desc>
+  </descs>
+  <ID>LobotomyUIRemake</ID>
+</info>

@@ -1,0 +1,4 @@
+# LobotomyUIRemake 설정 파일
+# true로 설정하면 화면에 표시되는 UI Image의 경로, sprite.name, 원본 해상도를 dumped_sprites.txt에 기록합니다.
+# 필요한 스프라이트 이름을 다 찾은 뒤에는 false로 바꾸는 것을 권장합니다.
+DumpSpriteNames=false
