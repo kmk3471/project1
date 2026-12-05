@@ -233,8 +233,9 @@ namespace LobotomyUIRemake
                     continue;
                 }
 
-                // 말쿠트 영상 오버레이는 Malkuth_Main.png가 실제로 로드된 경우에만 지휘팀 메인실에서 숨김
-                if (prefix.IndexOf("말쿠트", StringComparison.OrdinalIgnoreCase) >= 0)
+                // 말쿠트 메인실 전용 오버레이(영상/간판/문짝)는 Malkuth_Main.png가 실제로 로드된 경우에만 지휘팀 메인실에서 숨김
+                if (prefix.IndexOf("말쿠트", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    prefix.IndexOf("Pre-comp 9", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     Texture2D malkuthTex;
                     if (!AssetLoader.TryGetWorldTexture("Malkuth_Main", out malkuthTex))
