@@ -49,10 +49,14 @@ namespace LobotomyUIRemake
 
         public static void Initialize(string modDir, ModConfig config, HarmonyInstance harmony)
         {
-            _enabled = config != null && config.EnableInGameVisual;
+            _enabled = config != null && config.EnableInGameVisual && config.EnableDoor3D;
             _spawnedCount = 0;
 
-            if (!_enabled) return;
+            if (!_enabled)
+            {
+                ModLogger.Info("Door3DReplacer 비활성화됨 (EnableDoor3D=false).");
+                return;
+            }
 
             try
             {
@@ -141,8 +145,12 @@ namespace LobotomyUIRemake
                     if (door.GetComponent<Door3DLinkBehaviour>() != null) continue;
 
                     string path = GetGameObjectPath(door.transform);
+                    // 메인실(PassageMalcuteRoom) 내부 기계 앞 문은 제외하고 복도 문만 대상
+                    if (path.IndexOf("PassageMalcuteRoom", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
                     if (path.IndexOf("Sefira_Malcute", StringComparison.OrdinalIgnoreCase) < 0 &&
-                        path.IndexOf("PassageMalcute", StringComparison.OrdinalIgnoreCase) < 0 &&
                         path.IndexOf("PassageMalkuth", StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         continue;
