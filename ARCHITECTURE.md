@@ -23,7 +23,7 @@
 - `src/Visual/`
   - `UIReplacer.cs`: 공통 `UnityEngine.UI.Image` 자동 교체, 스프라이트 덤프 및 원본 밑그림 추출
   - `WorldSpriteReplacer.cs`: 인게임 `SpriteRenderer` 자동 교체, 바닐라 오버레이 숨김, 월드 덤프 (`EnableInGameVisual`)
-  - `Room3DReplacer.cs`: 데이터 테이블 기반 3D 디오라마(지휘팀 메인실·격리실 `isolate_room_3d`) 소환, 시차 및 시야 밖 라이트 컬링 (`EnableRoom3D`)
+  - `Room3DReplacer.cs`: 데이터 테이블 기반 3D 디오라마(지휘팀 메인실·보조실 `malkuth_subsefira_3d`·복도 `malkuth_hallway_3d`·격리실 `isolate_room_3d`) 소환, 시차 및 시야 밖 라이트 컬링 (`EnableRoom3D`)
   - `IsolateLightController.cs`: 격리실 평시/작업 유형(본능·통찰·애착·억압)/폭주·탈출 동적 포인트 라이트 제어
   - `Door3DReplacer.cs`: 3D 문 프리팹 소환 및 `PassageDoor` 열림/닫힘 Harmony 연동 (`EnableDoor3D`)
   - `Title/TitleRemake.cs`: `NewTitleScene` 3D 시설 리메이크 조율, 배경/로고 문구/그룹 오프셋 적용

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -7,12 +8,23 @@ namespace LobotomyUIRemake
     public class Room3DLinkBehaviour : MonoBehaviour
     {
         public SpriteRenderer FlatRoomSprite;
+        public SpriteRenderer[] ExtraFlatSprites;
 
         private void LateUpdate()
         {
             if (FlatRoomSprite != null && FlatRoomSprite.enabled)
             {
                 FlatRoomSprite.enabled = false;
+            }
+            if (ExtraFlatSprites != null)
+            {
+                for (int i = 0; i < ExtraFlatSprites.Length; i++)
+                {
+                    if (ExtraFlatSprites[i] != null && ExtraFlatSprites[i].enabled)
+                    {
+                        ExtraFlatSprites[i].enabled = false;
+                    }
+                }
             }
         }
     }
@@ -90,6 +102,14 @@ namespace LobotomyUIRemake
 
     public static class Room3DReplacer
     {
+        private enum Room3DKind
+        {
+            MainRoom,
+            IsolateRoom,
+            SubSefira,
+            Hallway
+        }
+
         private struct Room3DDefinition
         {
             public string PathKeyword;
@@ -105,7 +125,7 @@ namespace LobotomyUIRemake
             public float FitRatioH;
             public float MaxYaw;
             public float MaxPitch;
-            public bool IsIsolateRoom;
+            public Room3DKind Kind;
         }
 
         private const string RoomObjName = "LobotomyUIRemake_Room3D";
@@ -127,7 +147,7 @@ namespace LobotomyUIRemake
                 FitRatioH = 0.80f,
                 MaxYaw = 7.0f,
                 MaxPitch = 4.0f,
-                IsIsolateRoom = false
+                Kind = Room3DKind.MainRoom
             },
             new Room3DDefinition
             {
@@ -144,7 +164,58 @@ namespace LobotomyUIRemake
                 FitRatioH = 0.80f,
                 MaxYaw = 5.0f,
                 MaxPitch = 3.0f,
-                IsIsolateRoom = true
+                Kind = Room3DKind.IsolateRoom
+            },
+            new Room3DDefinition
+            {
+                PathKeyword = "_DEPT",
+                TargetObjectName = "Sefira",
+                SpriteNameFilter = "Malkuth_SubSefira",
+                BundleName = "malkuth_subsefira_3d",
+                PrefabName = "MalkuthSubSefira3D",
+                BaseW = 14.20f,
+                BaseH = 5.44f,
+                DefaultW = 14.96f,
+                DefaultH = 5.93f,
+                FitRatioW = 0.95f,
+                FitRatioH = 0.92f,
+                MaxYaw = 5.5f,
+                MaxPitch = 3.5f,
+                Kind = Room3DKind.SubSefira
+            },
+            new Room3DDefinition
+            {
+                PathKeyword = "PassageMalkuthShortestHallWay",
+                TargetObjectName = "Back",
+                SpriteNameFilter = "MalkuthPassage_Wallback",
+                BundleName = "malkuth_hallway_3d",
+                PrefabName = "MalkuthHallwayShort3D",
+                BaseW = 11.30f,
+                BaseH = 2.86f,
+                DefaultW = 11.30f,
+                DefaultH = 2.86f,
+                FitRatioW = 1.00f,
+                FitRatioH = 1.00f,
+                MaxYaw = 3.0f,
+                MaxPitch = 2.0f,
+                Kind = Room3DKind.Hallway
+            },
+            new Room3DDefinition
+            {
+                PathKeyword = "PassageMalkuthHallWay",
+                TargetObjectName = "Back",
+                SpriteNameFilter = "MalkuthPassage_Wallback",
+                BundleName = "malkuth_hallway_3d",
+                PrefabName = "MalkuthHallway3D",
+                BaseW = 21.80f,
+                BaseH = 2.86f,
+                DefaultW = 21.80f,
+                DefaultH = 2.86f,
+                FitRatioW = 1.00f,
+                FitRatioH = 1.00f,
+                MaxYaw = 3.0f,
+                MaxPitch = 2.0f,
+                Kind = Room3DKind.Hallway
             }
         };
 
@@ -224,9 +295,19 @@ namespace LobotomyUIRemake
             float targetW = spriteW * def.FitRatioW;
             float targetH = spriteH * def.FitRatioH;
 
-            if (def.IsIsolateRoom && sr.transform.parent != null)
+            Transform stencilSearchRoot = null;
+            if (def.Kind == Room3DKind.SubSefira)
             {
-                Transform stencilTf = sr.transform.parent.Find("StencilWriter");
+                stencilSearchRoot = sr.transform;
+            }
+            else if (def.Kind == Room3DKind.IsolateRoom || def.Kind == Room3DKind.Hallway)
+            {
+                stencilSearchRoot = sr.transform.parent;
+            }
+
+            if (stencilSearchRoot != null)
+            {
+                Transform stencilTf = stencilSearchRoot.Find("StencilWriter");
                 if (stencilTf != null)
                 {
                     SpriteRenderer stencilSr = stencilTf.GetComponent<SpriteRenderer>();
@@ -254,9 +335,7 @@ namespace LobotomyUIRemake
             room3d.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             Scene3DHelper.SetWorldScale(room3d.transform, new Vector3(scaleX, scaleY, scaleZ));
 
-            Light[] lights = def.IsIsolateRoom
-                ? CreateIsolateInteriorLights(room3d.transform, spawnCenter, roomZ)
-                : CreateRoomInteriorLights(room3d.transform, spawnCenter, roomZ);
+            Light[] lights = CreateLightsByKind(def.Kind, room3d.transform, spawnCenter, roomZ, targetW);
 
             Room3DParallaxBehaviour parallax = room3d.AddComponent<Room3DParallaxBehaviour>();
             parallax.RoomCenter = spawnCenter;
@@ -267,7 +346,7 @@ namespace LobotomyUIRemake
             parallax.EnableCulling = _cullOffscreen;
             parallax.InteriorLights = lights;
 
-            if (def.IsIsolateRoom && lights != null && lights.Length >= 1)
+            if (def.Kind == Room3DKind.IsolateRoom && lights != null && lights.Length >= 1)
             {
                 IsolateLightController lightCtrl = room3d.AddComponent<IsolateLightController>();
                 lightCtrl.TargetRoom = sr.GetComponentInParent<IsolateRoom>();
@@ -282,11 +361,118 @@ namespace LobotomyUIRemake
             }
 
             sr.enabled = false;
+            SpriteRenderer[] extraSprites = CollectAndDisableExtraSprites(sr.transform, def.Kind);
+
             Room3DLinkBehaviour link = sr.gameObject.AddComponent<Room3DLinkBehaviour>();
             link.FlatRoomSprite = sr;
+            link.ExtraFlatSprites = extraSprites;
 
             ModLogger.Info(string.Format("3D 디오라마 방 소환 완료: {0} -> {1} (size={2:F2}x{3:F2}, cull={4})",
                 path, def.PrefabName, targetW, targetH, _cullOffscreen));
+        }
+
+        private static SpriteRenderer[] CollectAndDisableExtraSprites(Transform roomSpriteTf, Room3DKind kind)
+        {
+            List<SpriteRenderer> list = new List<SpriteRenderer>();
+
+            if (kind == Room3DKind.SubSefira)
+            {
+                Transform imgGroup = roomSpriteTf.Find("Image");
+                if (imgGroup != null)
+                {
+                    AddChildSpriteRenderers(imgGroup, list);
+                }
+            }
+            else if (kind == Room3DKind.Hallway && roomSpriteTf.parent != null)
+            {
+                Transform floorTf = roomSpriteTf.parent.Find("Floor");
+                if (floorTf != null)
+                {
+                    AddChildSpriteRenderers(floorTf, list);
+                }
+                Transform accTf = roomSpriteTf.parent.Find("Accessory");
+                if (accTf != null)
+                {
+                    AddChildSpriteRenderers(accTf, list);
+                }
+            }
+
+            return list.Count > 0 ? list.ToArray() : null;
+        }
+
+        private static void AddChildSpriteRenderers(Transform root, List<SpriteRenderer> list)
+        {
+            SpriteRenderer[] srs = root.GetComponentsInChildren<SpriteRenderer>(true);
+            for (int i = 0; i < srs.Length; i++)
+            {
+                if (srs[i] != null)
+                {
+                    srs[i].enabled = false;
+                    list.Add(srs[i]);
+                }
+            }
+        }
+
+        private static Light[] CreateLightsByKind(Room3DKind kind, Transform roomTransform, Vector3 center, float roomZ, float targetW)
+        {
+            if (kind == Room3DKind.IsolateRoom)
+            {
+                return CreateIsolateInteriorLights(roomTransform, center, roomZ);
+            }
+            if (kind == Room3DKind.SubSefira)
+            {
+                return CreateSubSefiraLights(roomTransform, center, roomZ);
+            }
+            if (kind == Room3DKind.Hallway)
+            {
+                return CreateHallwayLights(roomTransform, center, roomZ, targetW);
+            }
+            return CreateRoomInteriorLights(roomTransform, center, roomZ);
+        }
+
+        private static Light[] CreateSubSefiraLights(Transform roomTransform, Vector3 center, float roomZ)
+        {
+            GameObject obj = new GameObject("SubLight_Overhead");
+            obj.transform.position = new Vector3(center.x, center.y + 1.45f, roomZ + 1.4f);
+            obj.transform.SetParent(roomTransform, true);
+            Light light = obj.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = new Color(0.682f, 0.902f, 0.839f, 1f); // #AEE6D6
+            light.range = 13.5f;
+            light.intensity = 0.55f;
+            light.renderMode = LightRenderMode.ForcePixel;
+            light.shadows = LightShadows.None;
+            return new Light[] { light };
+        }
+
+        private static Light[] CreateHallwayLights(Transform roomTransform, Vector3 center, float roomZ, float targetW)
+        {
+            Color hallMint = new Color(0.549f, 0.902f, 0.808f, 1f); // #8CE6CE
+            if (targetW > 15.0f)
+            {
+                float offset = targetW * 0.25f;
+                Light l1 = CreateSingleHallLight(roomTransform, "HallLight_L", new Vector3(center.x - offset, center.y + 0.85f, roomZ + 1.0f), hallMint);
+                Light l2 = CreateSingleHallLight(roomTransform, "HallLight_R", new Vector3(center.x + offset, center.y + 0.85f, roomZ + 1.0f), hallMint);
+                return new Light[] { l1, l2 };
+            }
+
+            Light single = CreateSingleHallLight(roomTransform, "HallLight_C", new Vector3(center.x, center.y + 0.85f, roomZ + 1.0f), hallMint);
+            return new Light[] { single };
+        }
+
+        private static Light CreateSingleHallLight(Transform parent, string name, Vector3 pos, Color color)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.position = pos;
+            obj.transform.SetParent(parent, true);
+            Light light = obj.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.range = 10.0f;
+            light.intensity = 0.48f;
+            light.renderMode = LightRenderMode.Auto;
+            light.shadows = LightShadows.None;
+            return light;
         }
 
         private static Transform FindChildByName(Transform parent, string targetName)
