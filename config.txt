@@ -3,6 +3,7 @@
 # 모듈 활성화 스위치
 EnableTitleRemake=true
 EnableInGameVisual=true
+EnableRoom3D=true
 EnableDoor3D=false
 EnableOptimization=false
 EnableAbnormalities=false

@@ -27,6 +27,7 @@ namespace LobotomyUIRemake
 
                 UIReplacer.Initialize(ModDir, Config, harmony);
                 WorldSpriteReplacer.Initialize(ModDir, Config, harmony);
+                Room3DReplacer.Initialize(ModDir, Config);
                 Door3DReplacer.Initialize(ModDir, Config, harmony);
                 OptimizeModule.Initialize(Config, harmony);
                 AbnormalityModule.Initialize(Config, harmony);

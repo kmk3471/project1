@@ -10,6 +10,7 @@ namespace LobotomyUIRemake
     {
         public bool EnableTitleRemake { get; set; }
         public bool EnableInGameVisual { get; set; }
+        public bool EnableRoom3D { get; set; }
         public bool EnableDoor3D { get; set; }
         public bool EnableOptimization { get; set; }
         public bool EnableAbnormalities { get; set; }
@@ -30,6 +31,7 @@ namespace LobotomyUIRemake
         {
             EnableTitleRemake = true;
             EnableInGameVisual = true;
+            EnableRoom3D = true;
             EnableDoor3D = false;
             EnableOptimization = false;
             EnableAbnormalities = false;
@@ -84,6 +86,11 @@ namespace LobotomyUIRemake
                     {
                         bool parsed;
                         if (bool.TryParse(val, out parsed)) config.EnableInGameVisual = parsed;
+                    }
+                    else if (string.Equals(key, "EnableRoom3D", StringComparison.OrdinalIgnoreCase))
+                    {
+                        bool parsed;
+                        if (bool.TryParse(val, out parsed)) config.EnableRoom3D = parsed;
                     }
                     else if (string.Equals(key, "EnableDoor3D", StringComparison.OrdinalIgnoreCase))
                     {

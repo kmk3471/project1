@@ -77,6 +77,7 @@
     <Compile Include="src\Core\ModConfig.cs" />
     <Compile Include="src\Core\ModLogger.cs" />
     <Compile Include="src\Visual\Door3DReplacer.cs" />
+    <Compile Include="src\Visual\Room3DReplacer.cs" />
     <Compile Include="src\Visual\UIReplacer.cs" />
     <Compile Include="src\Visual\WorldSpriteReplacer.cs" />
     <Compile Include="src\Visual\Title\TitleButtonManager.cs" />
