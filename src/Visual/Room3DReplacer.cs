@@ -111,9 +111,9 @@ namespace LobotomyUIRemake
             room3d.name = RoomObjName;
             room3d.transform.SetParent(sr.transform, true);
 
-            // 직원(z=0)보다 뒤쪽(z=+0.15)에 배치해 직원이 3D 방 앞을 자연스럽게 걸어다닐 수 있도록 함
+            // 직원(z=0)보다 뒤쪽(z=+0.15)에 배치하고 Y 180도 회전해 Maya->Unity 좌우 반전 해소 및 깊이(+Z) 정렬
             room3d.transform.position = new Vector3(b.center.x, b.center.y, sr.transform.position.z + 0.15f);
-            room3d.transform.rotation = Quaternion.identity;
+            room3d.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             SetWorldScale(room3d.transform, new Vector3(scaleX, scaleY, scaleZ));
 
             sr.enabled = false;
@@ -146,9 +146,9 @@ namespace LobotomyUIRemake
             Light light = lightObj.AddComponent<Light>();
             light.type = LightType.Directional;
             light.color = new Color(0.95f, 0.96f, 1.0f, 1f);
-            light.intensity = 1.15f;
+            light.intensity = 1.05f;
             light.shadows = LightShadows.None;
-            lightObj.transform.rotation = Quaternion.Euler(25f, 20f, 0f);
+            lightObj.transform.rotation = Quaternion.Euler(18f, -15f, 0f);
 
             ModLogger.Info("인게임 3D 카툰 조명(Directional Light) 생성 완료.");
         }

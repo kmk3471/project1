@@ -8,7 +8,7 @@ Shader "LobotomyUIRemake/ToonOutline"
         _RampThreshold ("Shadow Threshold", Range(0, 1)) = 0.48
         _RampSmooth ("Shadow Smoothness", Range(0.001, 0.3)) = 0.04
         _OutlineColor ("Outline Color", Color) = (0.04, 0.04, 0.05, 1)
-        _OutlineWidth ("Outline Width", Range(0.0, 0.05)) = 0.012
+        _OutlineWidth ("Outline Width", Range(0.0, 0.02)) = 0.0025
     }
 
     SubShader
@@ -80,8 +80,11 @@ Shader "LobotomyUIRemake/ToonOutline"
             v2f vert(appdata v)
             {
                 v2f o;
-                float3 pos = v.vertex.xyz + normalize(v.normal) * _OutlineWidth;
-                o.pos = UnityObjectToClipPos(float4(pos, 1.0));
+                float4 clipPos = UnityObjectToClipPos(v.vertex);
+                float3 clipNormal = mul((float3x3)UNITY_MATRIX_VP, mul((float3x3)unity_ObjectToWorld, v.normal));
+                float2 offset = normalize(clipNormal.xy + float2(1e-5, 1e-5)) * _OutlineWidth * clipPos.w;
+                clipPos.xy += offset;
+                o.pos = clipPos;
                 return o;
             }
 
