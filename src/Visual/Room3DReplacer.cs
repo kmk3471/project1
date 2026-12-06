@@ -19,6 +19,44 @@ namespace LobotomyUIRemake
         }
     }
 
+    public class Room3DParallaxBehaviour : MonoBehaviour
+    {
+        public Vector3 RoomCenter;
+        public float MaxYaw = 7.0f;
+        public float MaxPitch = 4.0f;
+        public float SmoothSpeed = 6.0f;
+
+        private void LateUpdate()
+        {
+            try
+            {
+                float camDx = 0f;
+                float camDy = 0f;
+                Camera cam = Camera.main;
+                if (cam != null)
+                {
+                    Vector3 cp = cam.transform.position;
+                    camDx = Mathf.Clamp((cp.x - RoomCenter.x) / 10f, -1f, 1f);
+                    camDy = Mathf.Clamp((cp.y - RoomCenter.y) / 7f, -1f, 1f);
+                }
+
+                float mouseNx = Screen.width > 0 ? Mathf.Clamp((Input.mousePosition.x / Screen.width - 0.5f) * 2f, -1f, 1f) : 0f;
+                float mouseNy = Screen.height > 0 ? Mathf.Clamp((Input.mousePosition.y / Screen.height - 0.5f) * 2f, -1f, 1f) : 0f;
+
+                float nx = Mathf.Clamp(camDx * 0.75f + mouseNx * 0.25f, -1f, 1f);
+                float ny = Mathf.Clamp(camDy * 0.75f + mouseNy * 0.25f, -1f, 1f);
+
+                Quaternion targetRot = Quaternion.Euler(ny * MaxPitch, 180f + nx * MaxYaw, 0f);
+                float t = Mathf.Clamp01(Time.unscaledDeltaTime * SmoothSpeed);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, t);
+            }
+            catch
+            {
+                // 시차 회전 오류 시 게임 동작 보호
+            }
+        }
+    }
+
     public static class Room3DReplacer
     {
         private const string RoomObjName = "LobotomyUIRemake_Room3D";
@@ -100,27 +138,62 @@ namespace LobotomyUIRemake
         private static void SpawnRoom3D(SpriteRenderer sr, string path)
         {
             Bounds b = sr.bounds;
-            float targetW = b.size.x > 1f ? b.size.x : 17.20f;
-            float targetH = b.size.y > 1f ? b.size.y : 12.88f;
+            float spriteW = b.size.x > 1f ? b.size.x : 17.20f;
+            float spriteH = b.size.y > 1f ? b.size.y : 12.88f;
 
-            float scaleX = targetW / 17.20f;
-            float scaleY = targetH / 12.88f;
+            // Malkuth_Frame_1 개구부 안쪽에 딱 맞도록 16.10 x 9.90 기준으로 스케일 맞춤
+            float targetW = spriteW * 0.96f;
+            float targetH = spriteH * 0.80f;
+            float scaleX = targetW / 16.10f;
+            float scaleY = targetH / 9.90f;
             float scaleZ = (scaleX + scaleY) * 0.5f;
+
+            float roomZ = sr.transform.position.z + 0.15f;
 
             GameObject room3d = UnityEngine.Object.Instantiate(_roomPrefab);
             room3d.name = RoomObjName;
             room3d.transform.SetParent(sr.transform, true);
 
             // 직원(z=0)보다 뒤쪽(z=+0.15)에 배치하고 Y 180도 회전해 Maya->Unity 좌우 반전 해소 및 깊이(+Z) 정렬
-            room3d.transform.position = new Vector3(b.center.x, b.center.y, sr.transform.position.z + 0.15f);
+            room3d.transform.position = new Vector3(b.center.x, b.center.y, roomZ);
             room3d.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             SetWorldScale(room3d.transform, new Vector3(scaleX, scaleY, scaleZ));
+
+            Room3DParallaxBehaviour parallax = room3d.AddComponent<Room3DParallaxBehaviour>();
+            parallax.RoomCenter = b.center;
+
+            CreateRoomInteriorLights(room3d.transform, b.center, roomZ);
 
             sr.enabled = false;
             Room3DLinkBehaviour link = sr.gameObject.AddComponent<Room3DLinkBehaviour>();
             link.FlatRoomSprite = sr;
 
-            ModLogger.Info(string.Format("지휘팀 3D 메인실 소환 완료: {0} (size={1:F2}x{2:F2})", path, targetW, targetH));
+            ModLogger.Info(string.Format("지휘팀 3D 디오라마 메인실 소환 완료: {0} (size={1:F2}x{2:F2})", path, targetW, targetH));
+        }
+
+        private static void CreateRoomInteriorLights(Transform roomTransform, Vector3 center, float roomZ)
+        {
+            // 1. 천장 채광창 아래 따뜻한 민트-아이보리 실내등
+            GameObject overheadObj = new GameObject("RoomLight_Overhead");
+            overheadObj.transform.position = new Vector3(center.x - 1.2f, center.y + 2.4f, roomZ + 2.2f);
+            overheadObj.transform.SetParent(roomTransform, true);
+            Light overhead = overheadObj.AddComponent<Light>();
+            overhead.type = LightType.Point;
+            overhead.color = new Color(0.95f, 1.0f, 0.93f, 1f);
+            overhead.range = 18f;
+            overhead.intensity = 1.55f;
+            overhead.shadows = LightShadows.None;
+
+            // 2. 우측 구리 배관/탱크 쪽 따뜻한 구리-앰버 보조광
+            GameObject accentObj = new GameObject("RoomLight_Accent");
+            accentObj.transform.position = new Vector3(center.x + 4.5f, center.y + 1.6f, roomZ + 1.8f);
+            accentObj.transform.SetParent(roomTransform, true);
+            Light accent = accentObj.AddComponent<Light>();
+            accent.type = LightType.Point;
+            accent.color = new Color(1.0f, 0.80f, 0.62f, 1f);
+            accent.range = 12f;
+            accent.intensity = 1.05f;
+            accent.shadows = LightShadows.None;
         }
 
         private static void SetWorldScale(Transform t, Vector3 targetWorldScale)
@@ -145,12 +218,17 @@ namespace LobotomyUIRemake
             GameObject lightObj = new GameObject(LightObjName);
             Light light = lightObj.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(0.95f, 0.96f, 1.0f, 1f);
-            light.intensity = 1.05f;
+            light.color = new Color(0.96f, 0.97f, 1.0f, 1f);
+            light.intensity = 0.85f;
             light.shadows = LightShadows.None;
-            lightObj.transform.rotation = Quaternion.Euler(18f, -15f, 0f);
+            lightObj.transform.rotation = Quaternion.Euler(20f, -18f, 0f);
 
-            ModLogger.Info("인게임 3D 카툰 조명(Directional Light) 생성 완료.");
+            if (RenderSettings.ambientLight.grayscale < 0.32f)
+            {
+                RenderSettings.ambientLight = new Color(0.38f, 0.40f, 0.37f, 1f);
+            }
+
+            ModLogger.Info("인게임 3D 카툰 조명(Directional + Ambient 보정) 생성 완료.");
         }
 
         private static string GetGameObjectPath(Transform t)
