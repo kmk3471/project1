@@ -23,7 +23,8 @@
 - `src/Visual/`
   - `UIReplacer.cs`: 공통 `UnityEngine.UI.Image` 자동 교체, 스프라이트 덤프 및 원본 밑그림 추출
   - `WorldSpriteReplacer.cs`: 인게임 `SpriteRenderer` 자동 교체, 바닐라 오버레이 숨김, 월드 덤프 (`EnableInGameVisual`)
-  - `Room3DReplacer.cs`: 데이터 테이블 기반 3D 부서 방 소환, 디오라마 시차 및 시야 밖 라이트 컬링 (`EnableRoom3D`)
+  - `Room3DReplacer.cs`: 데이터 테이블 기반 3D 디오라마(지휘팀 메인실·격리실 `isolate_room_3d`) 소환, 시차 및 시야 밖 라이트 컬링 (`EnableRoom3D`)
+  - `IsolateLightController.cs`: 격리실 평시/작업 유형(본능·통찰·애착·억압)/폭주·탈출 동적 포인트 라이트 제어
   - `Door3DReplacer.cs`: 3D 문 프리팹 소환 및 `PassageDoor` 열림/닫힘 Harmony 연동 (`EnableDoor3D`)
   - `Title/TitleRemake.cs`: `NewTitleScene` 3D 시설 리메이크 조율, 배경/로고 문구/그룹 오프셋 적용
   - `Title/TitleButtonManager.cs`: 6개 메뉴 버튼 3D 철판 PNG 교체, 호버/비활성 상태, `TitleSelect` 검은 테두리 숨김
@@ -32,3 +33,10 @@
   - `OptimizeModule.cs`: `UI.Text` 중복 리빌드 차단, 씬 전환 시 미사용 에셋 정리 (`EnableOptimization`)
 - `src/Abnormalities/`
   - `AbnormalityModule.cs`: 향후 신규 환상체/E.G.O 추가 모듈 (`EnableAbnormalities`)
+
+## 4. 3D 카툰 디오라마 공통 규격 (`ToonOutline.shader` & Maya)
+- **셰이더 (`UnityAssets/Shaders/ToonOutline.shader`):**
+  - 외곽선 기본색: 딥 웜 차콜 `#161311` (`_OutlineScale` 위계 배율: 캐릭터·환상체 `1.15x`, 구조·기계 `1.00x`, 배관·소품 `0.60x`)
+  - 그림자 틴트: 다크 슬레이트 틸 `#263038` 블렌드 + 림라이트 강도 상한 `0.25` + `ForwardAdd` 포인트 라이트 과노출 억제
+- **Maya 공통 상수 (`C:\AI\lobotomy_3d\diorama_common.py`):**
+  - 뒷벽 테이퍼 비율 및 바닥 기준선 통일(`TAPER_RATIO = 0.80`), Unity 배치 시 `Euler(0, 180, 0)` 보정

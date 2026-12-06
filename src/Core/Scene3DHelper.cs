@@ -24,7 +24,12 @@ namespace LobotomyUIRemake
                 RenderSettings.ambientLight = new Color(0.14f, 0.15f, 0.14f, 1f);
             }
 
-            ModLogger.Info("인게임 3D 카툰 조명(공통 Directional) 생성 완료.");
+            if (QualitySettings.pixelLightCount < 8)
+            {
+                QualitySettings.pixelLightCount = 8;
+            }
+
+            ModLogger.Info("인게임 3D 카툰 조명(공통 Directional, pixelLightCount=" + QualitySettings.pixelLightCount + ") 생성 완료.");
         }
 
         public static void SetWorldScale(Transform t, Vector3 targetWorldScale)
