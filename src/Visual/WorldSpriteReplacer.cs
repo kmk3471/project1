@@ -211,7 +211,7 @@ namespace LobotomyUIRemake
             }
             if (string.IsNullOrEmpty(spriteName)) return;
 
-            string path = GetGameObjectPath(sr.transform);
+            string path = Scene3DHelper.GetGameObjectPath(sr.transform);
             // 직원, 환상체, 방 외곽 테두리(Frame) 등은 절대 숨기지 않음
             if (path.IndexOf("CreatureLayer", StringComparison.OrdinalIgnoreCase) >= 0 ||
                 path.IndexOf("Agent", StringComparison.OrdinalIgnoreCase) >= 0 ||
@@ -266,7 +266,7 @@ namespace LobotomyUIRemake
 
         private static void RecordDumpEntry(SpriteRenderer sr, Sprite orig)
         {
-            string path = GetGameObjectPath(sr.transform);
+            string path = Scene3DHelper.GetGameObjectPath(sr.transform);
             string key = string.Format("{0}|{1}", path, orig.name);
             if (_dumpEntries.ContainsKey(key)) return;
 
@@ -326,20 +326,6 @@ namespace LobotomyUIRemake
             {
                 ModLogger.Error("dumped_world_sprites.txt 기록 중 오류", ex);
             }
-        }
-
-        private static string GetGameObjectPath(Transform t)
-        {
-            if (t == null) return string.Empty;
-
-            StringBuilder sb = new StringBuilder(t.name);
-            Transform current = t.parent;
-            while (current != null)
-            {
-                sb.Insert(0, current.name + "/");
-                current = current.parent;
-            }
-            return sb.ToString();
         }
     }
 }

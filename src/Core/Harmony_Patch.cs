@@ -22,19 +22,20 @@ namespace LobotomyUIRemake
 
                 Config = ModConfig.Load(ModDir);
                 AssetLoader.Initialize(ModDir);
+                BundleManager.Initialize(ModDir);
 
                 HarmonyInstance harmony = HarmonyInstance.Create("com.user.lobotomyuiremake");
 
                 UIReplacer.Initialize(ModDir, Config, harmony);
                 WorldSpriteReplacer.Initialize(ModDir, Config, harmony);
-                Room3DReplacer.Initialize(ModDir, Config);
-                Door3DReplacer.Initialize(ModDir, Config, harmony);
+                Room3DReplacer.Initialize(Config);
+                Door3DReplacer.Initialize(Config, harmony);
                 OptimizeModule.Initialize(Config, harmony);
                 AbnormalityModule.Initialize(Config, harmony);
 
                 SceneManager.sceneLoaded += OnSceneLoaded;
 
-                ProcessSceneModules(SceneManager.GetActiveScene());
+                ProcessSceneModules(SceneManager.GetActiveScene(), false);
                 ModLogger.Info("LobotomyUIRemake 초기화 성공!");
             }
             catch (Exception ex)
@@ -45,12 +46,17 @@ namespace LobotomyUIRemake
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
-            ProcessSceneModules(scene);
+            ProcessSceneModules(scene, true);
         }
 
-        private static void ProcessSceneModules(Scene scene)
+        private static void ProcessSceneModules(Scene scene, bool isTransition)
         {
             if (!scene.IsValid()) return;
+
+            if (isTransition)
+            {
+                OptimizeModule.OnSceneLoaded(scene);
+            }
 
             if (Config != null && Config.EnableTitleRemake &&
                 string.Equals(scene.name, "NewTitleScene", StringComparison.Ordinal))

@@ -73,9 +73,11 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Core\AssetLoader.cs" />
+    <Compile Include="src\Core\BundleManager.cs" />
     <Compile Include="src\Core\Harmony_Patch.cs" />
     <Compile Include="src\Core\ModConfig.cs" />
     <Compile Include="src\Core\ModLogger.cs" />
+    <Compile Include="src\Core\Scene3DHelper.cs" />
     <Compile Include="src\Visual\Door3DReplacer.cs" />
     <Compile Include="src\Visual\Room3DReplacer.cs" />
     <Compile Include="src\Visual\UIReplacer.cs" />

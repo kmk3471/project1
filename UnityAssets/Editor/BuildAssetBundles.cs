@@ -15,7 +15,7 @@ public static class BuildAssetBundles
 
         BuildPipeline.BuildAssetBundles(
             outDir,
-            BuildAssetBundleOptions.None,
+            BuildAssetBundleOptions.ChunkBasedCompression,
             BuildTarget.StandaloneWindows64);
 
         AssetDatabase.Refresh();

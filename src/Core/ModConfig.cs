@@ -15,6 +15,10 @@ namespace LobotomyUIRemake
         public bool EnableOptimization { get; set; }
         public bool EnableAbnormalities { get; set; }
 
+        public bool OptSkipDuplicateText { get; set; }
+        public bool OptUnloadUnusedOnScene { get; set; }
+        public bool OptCullOffscreen3DRooms { get; set; }
+
         public bool DumpSpriteNames { get; set; }
         public bool DumpWorldSprites { get; set; }
         public List<string> HideWorldSpritePrefixes { get; private set; }
@@ -33,8 +37,12 @@ namespace LobotomyUIRemake
             EnableInGameVisual = true;
             EnableRoom3D = true;
             EnableDoor3D = false;
-            EnableOptimization = false;
+            EnableOptimization = true;
             EnableAbnormalities = false;
+
+            OptSkipDuplicateText = true;
+            OptUnloadUnusedOnScene = true;
+            OptCullOffscreen3DRooms = true;
 
             DumpSpriteNames = false;
             DumpWorldSprites = false;
@@ -76,116 +84,14 @@ namespace LobotomyUIRemake
 
                     string key = raw.Substring(0, eqIndex).Trim();
                     string val = raw.Substring(eqIndex + 1).Trim();
-
-                    if (string.Equals(key, "EnableTitleRemake", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableTitleRemake = parsed;
-                    }
-                    else if (string.Equals(key, "EnableInGameVisual", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableInGameVisual = parsed;
-                    }
-                    else if (string.Equals(key, "EnableRoom3D", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableRoom3D = parsed;
-                    }
-                    else if (string.Equals(key, "EnableDoor3D", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableDoor3D = parsed;
-                    }
-                    else if (string.Equals(key, "EnableOptimization", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableOptimization = parsed;
-                    }
-                    else if (string.Equals(key, "EnableAbnormalities", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.EnableAbnormalities = parsed;
-                    }
-                    else if (string.Equals(key, "DumpSpriteNames", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.DumpSpriteNames = parsed;
-                    }
-                    else if (string.Equals(key, "DumpWorldSprites", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.DumpWorldSprites = parsed;
-                    }
-                    else if (string.Equals(key, "HideWorldSpritePrefixes", StringComparison.OrdinalIgnoreCase))
-                    {
-                        config.HideWorldSpritePrefixes.Clear();
-                        if (!string.IsNullOrEmpty(val))
-                        {
-                            string[] items = val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-                            for (int j = 0; j < items.Length; j++)
-                            {
-                                string item = items[j].Trim();
-                                if (!string.IsNullOrEmpty(item)) config.HideWorldSpritePrefixes.Add(item);
-                            }
-                        }
-                    }
-                    else if (string.Equals(key, "ExportReferenceSprites", StringComparison.OrdinalIgnoreCase))
-                    {
-                        bool parsed;
-                        if (bool.TryParse(val, out parsed)) config.ExportReferenceSprites = parsed;
-                    }
-                    else if (string.Equals(key, "ExportSpriteNames", StringComparison.OrdinalIgnoreCase))
-                    {
-                        config.ExportSpriteNames.Clear();
-                        if (!string.IsNullOrEmpty(val))
-                        {
-                            string[] items = val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-                            for (int j = 0; j < items.Length; j++)
-                            {
-                                string item = items[j].Trim();
-                                if (!string.IsNullOrEmpty(item)) config.ExportSpriteNames.Add(item);
-                            }
-                        }
-                    }
-                    else if (string.Equals(key, "TitleTextOffsetX", StringComparison.OrdinalIgnoreCase))
-                    {
-                        float parsed;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                            config.TitleTextOffsetX = parsed;
-                    }
-                    else if (string.Equals(key, "TitleTextOffsetY", StringComparison.OrdinalIgnoreCase))
-                    {
-                        float parsed;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                            config.TitleTextOffsetY = parsed;
-                    }
-                    else if (string.Equals(key, "TitleTextScale", StringComparison.OrdinalIgnoreCase))
-                    {
-                        float parsed;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) && parsed > 0.05f)
-                            config.TitleTextScale = parsed;
-                    }
-                    else if (string.Equals(key, "LogoGroupOffsetY", StringComparison.OrdinalIgnoreCase))
-                    {
-                        float parsed;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                            config.LogoGroupOffsetY = parsed;
-                    }
-                    else if (string.Equals(key, "MenuGroupOffsetY", StringComparison.OrdinalIgnoreCase))
-                    {
-                        float parsed;
-                        if (float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed))
-                            config.MenuGroupOffsetY = parsed;
-                    }
+                    ApplyEntry(config, key, val);
                 }
 
                 ModLogger.Info(string.Format(
-                    "설정 로드 완료: Title={0}, InGame={1}, Opt={2}, Abno={3}, DumpUI={4}, DumpWorld={5}, Export={6}({7}개), TitleOffset=({8},{9},{10}), GroupY=({11},{12})",
-                    config.EnableTitleRemake, config.EnableInGameVisual, config.EnableOptimization, config.EnableAbnormalities,
-                    config.DumpSpriteNames, config.DumpWorldSprites, config.ExportReferenceSprites, config.ExportSpriteNames.Count,
-                    config.TitleTextOffsetX, config.TitleTextOffsetY, config.TitleTextScale,
-                    config.LogoGroupOffsetY, config.MenuGroupOffsetY));
+                    "설정 로드 완료: Title={0}, InGame={1}, Room3D={2}, Door3D={3}, Opt={4}(Text={5},Unload={6},Cull={7}), Abno={8}, DumpUI={9}, DumpWorld={10}",
+                    config.EnableTitleRemake, config.EnableInGameVisual, config.EnableRoom3D, config.EnableDoor3D,
+                    config.EnableOptimization, config.OptSkipDuplicateText, config.OptUnloadUnusedOnScene, config.OptCullOffscreen3DRooms,
+                    config.EnableAbnormalities, config.DumpSpriteNames, config.DumpWorldSprites));
             }
             catch (Exception ex)
             {
@@ -193,6 +99,66 @@ namespace LobotomyUIRemake
             }
 
             return config;
+        }
+
+        private static void ApplyEntry(ModConfig config, string key, string val)
+        {
+            if (IsKey(key, "EnableTitleRemake")) config.EnableTitleRemake = ParseBool(val, config.EnableTitleRemake);
+            else if (IsKey(key, "EnableInGameVisual")) config.EnableInGameVisual = ParseBool(val, config.EnableInGameVisual);
+            else if (IsKey(key, "EnableRoom3D")) config.EnableRoom3D = ParseBool(val, config.EnableRoom3D);
+            else if (IsKey(key, "EnableDoor3D")) config.EnableDoor3D = ParseBool(val, config.EnableDoor3D);
+            else if (IsKey(key, "EnableOptimization")) config.EnableOptimization = ParseBool(val, config.EnableOptimization);
+            else if (IsKey(key, "EnableAbnormalities")) config.EnableAbnormalities = ParseBool(val, config.EnableAbnormalities);
+            else if (IsKey(key, "OptSkipDuplicateText")) config.OptSkipDuplicateText = ParseBool(val, config.OptSkipDuplicateText);
+            else if (IsKey(key, "OptUnloadUnusedOnScene")) config.OptUnloadUnusedOnScene = ParseBool(val, config.OptUnloadUnusedOnScene);
+            else if (IsKey(key, "OptCullOffscreen3DRooms")) config.OptCullOffscreen3DRooms = ParseBool(val, config.OptCullOffscreen3DRooms);
+            else if (IsKey(key, "DumpSpriteNames")) config.DumpSpriteNames = ParseBool(val, config.DumpSpriteNames);
+            else if (IsKey(key, "DumpWorldSprites")) config.DumpWorldSprites = ParseBool(val, config.DumpWorldSprites);
+            else if (IsKey(key, "ExportReferenceSprites")) config.ExportReferenceSprites = ParseBool(val, config.ExportReferenceSprites);
+            else if (IsKey(key, "HideWorldSpritePrefixes")) ParseCsvInto(val, config.HideWorldSpritePrefixes);
+            else if (IsKey(key, "ExportSpriteNames")) ParseCsvInto(val, config.ExportSpriteNames);
+            else if (IsKey(key, "TitleTextOffsetX")) config.TitleTextOffsetX = ParseFloat(val, config.TitleTextOffsetX);
+            else if (IsKey(key, "TitleTextOffsetY")) config.TitleTextOffsetY = ParseFloat(val, config.TitleTextOffsetY);
+            else if (IsKey(key, "TitleTextScale"))
+            {
+                float parsed = ParseFloat(val, config.TitleTextScale);
+                if (parsed > 0.05f) config.TitleTextScale = parsed;
+            }
+            else if (IsKey(key, "LogoGroupOffsetY")) config.LogoGroupOffsetY = ParseFloat(val, config.LogoGroupOffsetY);
+            else if (IsKey(key, "MenuGroupOffsetY")) config.MenuGroupOffsetY = ParseFloat(val, config.MenuGroupOffsetY);
+        }
+
+        private static bool IsKey(string key, string expected)
+        {
+            return string.Equals(key, expected, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool ParseBool(string val, bool fallback)
+        {
+            bool parsed;
+            return bool.TryParse(val, out parsed) ? parsed : fallback;
+        }
+
+        private static float ParseFloat(string val, float fallback)
+        {
+            float parsed;
+            return float.TryParse(val, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed) ? parsed : fallback;
+        }
+
+        private static void ParseCsvInto(string val, ICollection<string> target)
+        {
+            target.Clear();
+            if (string.IsNullOrEmpty(val)) return;
+
+            string[] items = val.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < items.Length; i++)
+            {
+                string item = items[i].Trim();
+                if (!string.IsNullOrEmpty(item))
+                {
+                    target.Add(item);
+                }
+            }
         }
     }
 }

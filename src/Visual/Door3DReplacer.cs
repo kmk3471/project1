@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Reflection;
-using System.Text;
 using Harmony;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -40,17 +38,16 @@ namespace LobotomyUIRemake
     public static class Door3DReplacer
     {
         private const string DoorObjName = "LobotomyUIRemake_Door3D";
-        private const string LightObjName = "LobotomyUIRemake_3DLight";
 
         private static bool _enabled;
-        private static AssetBundle _doorBundle;
         private static GameObject _doorPrefab;
         private static int _spawnedCount;
 
-        public static void Initialize(string modDir, ModConfig config, HarmonyInstance harmony)
+        public static void Initialize(ModConfig config, HarmonyInstance harmony)
         {
             _enabled = config != null && config.EnableInGameVisual && config.EnableDoor3D;
             _spawnedCount = 0;
+            _doorPrefab = null;
 
             if (!_enabled)
             {
@@ -60,29 +57,11 @@ namespace LobotomyUIRemake
 
             try
             {
-                string bundlePath = Path.Combine(Path.Combine(Path.Combine(modDir, "CustomWorld"), "Bundles"), "malkuth_3d");
-                if (!File.Exists(bundlePath))
-                {
-                    ModLogger.Info("CustomWorld/Bundles/malkuth_3d 번들이 없어 3D 문 교체를 건너뜁니다.");
-                    return;
-                }
-
-                _doorBundle = AssetBundle.LoadFromFile(bundlePath);
-                if (_doorBundle == null)
-                {
-                    ModLogger.Warn("AssetBundle 로드 실패: " + bundlePath);
-                    return;
-                }
-
-                _doorPrefab = _doorBundle.LoadAsset<GameObject>("MalkuthDoor3D");
-                if (_doorPrefab == null)
-                {
-                    ModLogger.Warn("malkuth_3d 번들에서 MalkuthDoor3D 프리팹을 찾지 못했습니다.");
-                    return;
-                }
+                _doorPrefab = BundleManager.LoadPrefab("malkuth_3d", "MalkuthDoor3D");
+                if (_doorPrefab == null) return;
 
                 RegisterDoorPatches(harmony);
-                ModLogger.Info("Door3DReplacer 초기화 성공: malkuth_3d -> MalkuthDoor3D 로드 완료!");
+                ModLogger.Info("Door3DReplacer 초기화 성공: malkuth_3d -> MalkuthDoor3D");
             }
             catch (Exception ex)
             {
@@ -133,7 +112,7 @@ namespace LobotomyUIRemake
 
             try
             {
-                EnsureSceneLight();
+                Scene3DHelper.EnsureSceneLight();
 
                 PassageDoor[] doors = UnityEngine.Object.FindObjectsOfType<PassageDoor>();
                 int newlySpawned = 0;
@@ -144,12 +123,8 @@ namespace LobotomyUIRemake
                     if (door == null || !door.gameObject.scene.IsValid()) continue;
                     if (door.GetComponent<Door3DLinkBehaviour>() != null) continue;
 
-                    string path = GetGameObjectPath(door.transform);
-                    // 메인실(PassageMalcuteRoom) 내부 기계 앞 문은 제외하고 복도 문만 대상
-                    if (path.IndexOf("PassageMalcuteRoom", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        continue;
-                    }
+                    string path = Scene3DHelper.GetGameObjectPath(door.transform);
+                    if (path.IndexOf("PassageMalcuteRoom", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     if (path.IndexOf("Sefira_Malcute", StringComparison.OrdinalIgnoreCase) < 0 &&
                         path.IndexOf("PassageMalkuth", StringComparison.OrdinalIgnoreCase) < 0)
                     {
@@ -191,13 +166,12 @@ namespace LobotomyUIRemake
             door3d.name = DoorObjName;
             door3d.transform.SetParent(door.transform, true);
 
-            // 2D 문 중심에 맞춰 배치 (z=-0.15로 벽 배경 앞에 자연스럽게 위치)
             door3d.transform.position = new Vector3(
                 b.center.x,
                 b.center.y - (targetHeight * 0.5f),
                 doorSprite.transform.position.z - 0.15f);
             door3d.transform.rotation = Quaternion.identity;
-            SetWorldScale(door3d.transform, new Vector3(scaleFactor, scaleFactor, scaleFactor));
+            Scene3DHelper.SetWorldScale(door3d.transform, new Vector3(scaleFactor, scaleFactor, scaleFactor));
 
             doorSprite.enabled = false;
 
@@ -223,50 +197,6 @@ namespace LobotomyUIRemake
                 }
             }
             return renderers.Length > 0 ? renderers[0] : null;
-        }
-
-        private static void SetWorldScale(Transform t, Vector3 targetWorldScale)
-        {
-            if (t.parent == null)
-            {
-                t.localScale = targetWorldScale;
-                return;
-            }
-
-            Vector3 p = t.parent.lossyScale;
-            t.localScale = new Vector3(
-                Mathf.Abs(p.x) > 0.0001f ? targetWorldScale.x / p.x : targetWorldScale.x,
-                Mathf.Abs(p.y) > 0.0001f ? targetWorldScale.y / p.y : targetWorldScale.y,
-                Mathf.Abs(p.z) > 0.0001f ? targetWorldScale.z / p.z : targetWorldScale.z);
-        }
-
-        private static void EnsureSceneLight()
-        {
-            if (GameObject.Find(LightObjName) != null) return;
-
-            GameObject lightObj = new GameObject(LightObjName);
-            Light light = lightObj.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = new Color(0.95f, 0.96f, 1.0f, 1f);
-            light.intensity = 1.15f;
-            light.shadows = LightShadows.None;
-            lightObj.transform.rotation = Quaternion.Euler(25f, 20f, 0f);
-
-            ModLogger.Info("인게임 3D 카툰 조명(Directional Light) 생성 완료.");
-        }
-
-        private static string GetGameObjectPath(Transform t)
-        {
-            if (t == null) return string.Empty;
-
-            StringBuilder sb = new StringBuilder(t.name);
-            Transform current = t.parent;
-            while (current != null)
-            {
-                sb.Insert(0, current.name + "/");
-                current = current.parent;
-            }
-            return sb.ToString();
         }
     }
 }

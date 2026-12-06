@@ -1,6 +1,4 @@
 using System;
-using System.IO;
-using System.Text;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -22,17 +20,33 @@ namespace LobotomyUIRemake
     public class Room3DParallaxBehaviour : MonoBehaviour
     {
         public Vector3 RoomCenter;
+        public float HalfW = 8.5f;
+        public float HalfH = 5.5f;
         public float MaxYaw = 7.0f;
         public float MaxPitch = 4.0f;
         public float SmoothSpeed = 6.0f;
+        public bool EnableCulling = true;
+        public Light[] InteriorLights;
+
+        private bool _lightsActive = true;
 
         private void LateUpdate()
         {
             try
             {
+                Camera cam = Camera.main;
+                bool visible = !EnableCulling || Scene3DHelper.IsAreaInCameraView(cam, RoomCenter, HalfW, HalfH, 0.25f);
+
+                if (visible != _lightsActive)
+                {
+                    _lightsActive = visible;
+                    SetLightsEnabled(visible);
+                }
+
+                if (!visible) return;
+
                 float camDx = 0f;
                 float camDy = 0f;
-                Camera cam = Camera.main;
                 if (cam != null)
                 {
                     Vector3 cp = cam.transform.position;
@@ -52,68 +66,80 @@ namespace LobotomyUIRemake
             }
             catch
             {
-                // 시차 회전 오류 시 게임 동작 보호
+                // 시차 및 컬링 오류 시 게임 동작 보호
+            }
+        }
+
+        private void SetLightsEnabled(bool state)
+        {
+            if (InteriorLights == null) return;
+            for (int i = 0; i < InteriorLights.Length; i++)
+            {
+                if (InteriorLights[i] != null)
+                {
+                    InteriorLights[i].enabled = state;
+                }
             }
         }
     }
 
     public static class Room3DReplacer
     {
+        private struct Room3DDefinition
+        {
+            public string PathKeyword;
+            public string BundleName;
+            public string PrefabName;
+            public float BaseW;
+            public float BaseH;
+            public float FitRatioW;
+            public float FitRatioH;
+        }
+
         private const string RoomObjName = "LobotomyUIRemake_Room3D";
-        private const string LightObjName = "LobotomyUIRemake_3DLight";
+
+        private static readonly Room3DDefinition[] _definitions = new Room3DDefinition[]
+        {
+            new Room3DDefinition
+            {
+                PathKeyword = "PassageMalcuteRoom",
+                BundleName = "malkuth_room_3d",
+                PrefabName = "MalkuthRoom3D",
+                BaseW = 16.10f,
+                BaseH = 9.90f,
+                FitRatioW = 0.96f,
+                FitRatioH = 0.80f
+            }
+        };
 
         private static bool _enabled;
-        private static AssetBundle _roomBundle;
-        private static GameObject _roomPrefab;
+        private static bool _cullOffscreen;
 
-        public static void Initialize(string modDir, ModConfig config)
+        public static void Initialize(ModConfig config)
         {
             _enabled = config != null && config.EnableInGameVisual && config.EnableRoom3D;
+            _cullOffscreen = config != null && config.EnableOptimization && config.OptCullOffscreen3DRooms;
+
             if (!_enabled)
             {
                 ModLogger.Info("Room3DReplacer 비활성화됨 (EnableRoom3D=false).");
                 return;
             }
 
-            try
+            for (int i = 0; i < _definitions.Length; i++)
             {
-                string bundlePath = Path.Combine(Path.Combine(Path.Combine(modDir, "CustomWorld"), "Bundles"), "malkuth_room_3d");
-                if (!File.Exists(bundlePath))
-                {
-                    ModLogger.Info("CustomWorld/Bundles/malkuth_room_3d 번들이 없어 3D 방 교체를 건너뜁니다.");
-                    return;
-                }
-
-                _roomBundle = AssetBundle.LoadFromFile(bundlePath);
-                if (_roomBundle == null)
-                {
-                    ModLogger.Warn("AssetBundle 로드 실패: " + bundlePath);
-                    return;
-                }
-
-                _roomPrefab = _roomBundle.LoadAsset<GameObject>("MalkuthRoom3D");
-                if (_roomPrefab == null)
-                {
-                    ModLogger.Warn("malkuth_room_3d 번들에서 MalkuthRoom3D 프리팹을 찾지 못했습니다.");
-                    return;
-                }
-
-                ModLogger.Info("Room3DReplacer 초기화 성공: malkuth_room_3d -> MalkuthRoom3D 로드 완료!");
-            }
-            catch (Exception ex)
-            {
-                ModLogger.Error("Room3DReplacer 초기화 중 오류", ex);
+                BundleManager.LoadPrefab(_definitions[i].BundleName, _definitions[i].PrefabName);
             }
         }
 
         public static void ScanScene(Scene scene)
         {
-            if (!_enabled || _roomPrefab == null || !scene.IsValid()) return;
+            if (!_enabled || !scene.IsValid()) return;
             if (string.Equals(scene.name, "NewTitleScene", StringComparison.Ordinal)) return;
 
             try
             {
-                EnsureSceneLight();
+                Scene3DHelper.EnsureSceneLight();
 
                 SpriteRenderer[] renderers = Resources.FindObjectsOfTypeAll<SpriteRenderer>();
                 for (int i = 0; i < renderers.Length; i++)
@@ -121,12 +147,21 @@ namespace LobotomyUIRemake
                     SpriteRenderer sr = renderers[i];
                     if (sr == null || !sr.gameObject.scene.IsValid()) continue;
                     if (!string.Equals(sr.gameObject.name, "Sprite", StringComparison.OrdinalIgnoreCase)) continue;
-
-                    string path = GetGameObjectPath(sr.transform);
-                    if (path.IndexOf("PassageMalcuteRoom", StringComparison.OrdinalIgnoreCase) < 0) continue;
                     if (sr.GetComponent<Room3DLinkBehaviour>() != null) continue;
 
-                    SpawnRoom3D(sr, path);
+                    string path = Scene3DHelper.GetGameObjectPath(sr.transform);
+                    for (int d = 0; d < _definitions.Length; d++)
+                    {
+                        if (path.IndexOf(_definitions[d].PathKeyword, StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            GameObject prefab = BundleManager.LoadPrefab(_definitions[d].BundleName, _definitions[d].PrefabName);
+                            if (prefab != null)
+                            {
+                                SpawnRoom3D(sr, path, prefab, _definitions[d]);
+                            }
+                            break;
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -135,45 +170,47 @@ namespace LobotomyUIRemake
             }
         }
 
-        private static void SpawnRoom3D(SpriteRenderer sr, string path)
+        private static void SpawnRoom3D(SpriteRenderer sr, string path, GameObject prefab, Room3DDefinition def)
         {
             Bounds b = sr.bounds;
             float spriteW = b.size.x > 1f ? b.size.x : 17.20f;
             float spriteH = b.size.y > 1f ? b.size.y : 12.88f;
 
-            // Malkuth_Frame_1 개구부 안쪽에 딱 맞도록 16.10 x 9.90 기준으로 스케일 맞춤
-            float targetW = spriteW * 0.96f;
-            float targetH = spriteH * 0.80f;
-            float scaleX = targetW / 16.10f;
-            float scaleY = targetH / 9.90f;
+            float targetW = spriteW * def.FitRatioW;
+            float targetH = spriteH * def.FitRatioH;
+            float scaleX = targetW / def.BaseW;
+            float scaleY = targetH / def.BaseH;
             float scaleZ = (scaleX + scaleY) * 0.5f;
 
             float roomZ = sr.transform.position.z + 0.15f;
 
-            GameObject room3d = UnityEngine.Object.Instantiate(_roomPrefab);
+            GameObject room3d = UnityEngine.Object.Instantiate(prefab);
             room3d.name = RoomObjName;
             room3d.transform.SetParent(sr.transform, true);
 
-            // 직원(z=0)보다 뒤쪽(z=+0.15)에 배치하고 Y 180도 회전해 Maya->Unity 좌우 반전 해소 및 깊이(+Z) 정렬
             room3d.transform.position = new Vector3(b.center.x, b.center.y, roomZ);
             room3d.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
-            SetWorldScale(room3d.transform, new Vector3(scaleX, scaleY, scaleZ));
+            Scene3DHelper.SetWorldScale(room3d.transform, new Vector3(scaleX, scaleY, scaleZ));
+
+            Light[] lights = CreateRoomInteriorLights(room3d.transform, b.center, roomZ);
 
             Room3DParallaxBehaviour parallax = room3d.AddComponent<Room3DParallaxBehaviour>();
             parallax.RoomCenter = b.center;
-
-            CreateRoomInteriorLights(room3d.transform, b.center, roomZ);
+            parallax.HalfW = targetW * 0.5f;
+            parallax.HalfH = targetH * 0.5f;
+            parallax.EnableCulling = _cullOffscreen;
+            parallax.InteriorLights = lights;
 
             sr.enabled = false;
             Room3DLinkBehaviour link = sr.gameObject.AddComponent<Room3DLinkBehaviour>();
             link.FlatRoomSprite = sr;
 
-            ModLogger.Info(string.Format("지휘팀 3D 디오라마 메인실 소환 완료: {0} (size={1:F2}x{2:F2})", path, targetW, targetH));
+            ModLogger.Info(string.Format("3D 디오라마 메인실 소환 완료: {0} -> {1} (size={2:F2}x{3:F2}, cull={4})",
+                path, def.PrefabName, targetW, targetH, _cullOffscreen));
         }
 
-        private static void CreateRoomInteriorLights(Transform roomTransform, Vector3 center, float roomZ)
+        private static Light[] CreateRoomInteriorLights(Transform roomTransform, Vector3 center, float roomZ)
         {
-            // 1. 천장 채광창 아래 은은한 민트-아이보리 실내등 (과노출 방지를 위해 낮은 강도 유지)
             GameObject overheadObj = new GameObject("RoomLight_Overhead");
             overheadObj.transform.position = new Vector3(center.x - 1.2f, center.y + 2.4f, roomZ + 2.2f);
             overheadObj.transform.SetParent(roomTransform, true);
@@ -184,7 +221,6 @@ namespace LobotomyUIRemake
             overhead.intensity = 0.38f;
             overhead.shadows = LightShadows.None;
 
-            // 2. 우측 구리 배관/탱크 쪽 은은한 구리-앰버 보조광
             GameObject accentObj = new GameObject("RoomLight_Accent");
             accentObj.transform.position = new Vector3(center.x + 4.5f, center.y + 1.6f, roomZ + 1.8f);
             accentObj.transform.SetParent(roomTransform, true);
@@ -194,55 +230,8 @@ namespace LobotomyUIRemake
             accent.range = 9f;
             accent.intensity = 0.28f;
             accent.shadows = LightShadows.None;
-        }
 
-        private static void SetWorldScale(Transform t, Vector3 targetWorldScale)
-        {
-            if (t.parent == null)
-            {
-                t.localScale = targetWorldScale;
-                return;
-            }
-
-            Vector3 p = t.parent.lossyScale;
-            t.localScale = new Vector3(
-                Mathf.Abs(p.x) > 0.0001f ? targetWorldScale.x / p.x : targetWorldScale.x,
-                Mathf.Abs(p.y) > 0.0001f ? targetWorldScale.y / p.y : targetWorldScale.y,
-                Mathf.Abs(p.z) > 0.0001f ? targetWorldScale.z / p.z : targetWorldScale.z);
-        }
-
-        private static void EnsureSceneLight()
-        {
-            if (GameObject.Find(LightObjName) != null) return;
-
-            GameObject lightObj = new GameObject(LightObjName);
-            Light light = lightObj.AddComponent<Light>();
-            light.type = LightType.Directional;
-            light.color = new Color(0.95f, 0.92f, 0.86f, 1f);
-            light.intensity = 0.55f;
-            light.shadows = LightShadows.None;
-            lightObj.transform.rotation = Quaternion.Euler(28f, -22f, 0f);
-
-            if (RenderSettings.ambientLight.grayscale < 0.12f)
-            {
-                RenderSettings.ambientLight = new Color(0.14f, 0.15f, 0.14f, 1f);
-            }
-
-            ModLogger.Info("인게임 3D 카툰 조명(밸런스 보정) 생성 완료.");
-        }
-
-        private static string GetGameObjectPath(Transform t)
-        {
-            if (t == null) return string.Empty;
-
-            StringBuilder sb = new StringBuilder(t.name);
-            Transform current = t.parent;
-            while (current != null)
-            {
-                sb.Insert(0, current.name + "/");
-                current = current.parent;
-            }
-            return sb.ToString();
+            return new Light[] { overhead, accent };
         }
     }
 }
