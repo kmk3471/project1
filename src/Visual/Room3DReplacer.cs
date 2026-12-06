@@ -173,26 +173,26 @@ namespace LobotomyUIRemake
 
         private static void CreateRoomInteriorLights(Transform roomTransform, Vector3 center, float roomZ)
         {
-            // 1. 천장 채광창 아래 따뜻한 민트-아이보리 실내등
+            // 1. 천장 채광창 아래 은은한 민트-아이보리 실내등 (과노출 방지를 위해 낮은 강도 유지)
             GameObject overheadObj = new GameObject("RoomLight_Overhead");
             overheadObj.transform.position = new Vector3(center.x - 1.2f, center.y + 2.4f, roomZ + 2.2f);
             overheadObj.transform.SetParent(roomTransform, true);
             Light overhead = overheadObj.AddComponent<Light>();
             overhead.type = LightType.Point;
-            overhead.color = new Color(0.95f, 1.0f, 0.93f, 1f);
-            overhead.range = 18f;
-            overhead.intensity = 1.55f;
+            overhead.color = new Color(0.88f, 0.96f, 0.90f, 1f);
+            overhead.range = 13f;
+            overhead.intensity = 0.38f;
             overhead.shadows = LightShadows.None;
 
-            // 2. 우측 구리 배관/탱크 쪽 따뜻한 구리-앰버 보조광
+            // 2. 우측 구리 배관/탱크 쪽 은은한 구리-앰버 보조광
             GameObject accentObj = new GameObject("RoomLight_Accent");
             accentObj.transform.position = new Vector3(center.x + 4.5f, center.y + 1.6f, roomZ + 1.8f);
             accentObj.transform.SetParent(roomTransform, true);
             Light accent = accentObj.AddComponent<Light>();
             accent.type = LightType.Point;
-            accent.color = new Color(1.0f, 0.80f, 0.62f, 1f);
-            accent.range = 12f;
-            accent.intensity = 1.05f;
+            accent.color = new Color(1.0f, 0.72f, 0.48f, 1f);
+            accent.range = 9f;
+            accent.intensity = 0.28f;
             accent.shadows = LightShadows.None;
         }
 
@@ -218,17 +218,17 @@ namespace LobotomyUIRemake
             GameObject lightObj = new GameObject(LightObjName);
             Light light = lightObj.AddComponent<Light>();
             light.type = LightType.Directional;
-            light.color = new Color(0.96f, 0.97f, 1.0f, 1f);
-            light.intensity = 0.85f;
+            light.color = new Color(0.95f, 0.92f, 0.86f, 1f);
+            light.intensity = 0.55f;
             light.shadows = LightShadows.None;
-            lightObj.transform.rotation = Quaternion.Euler(20f, -18f, 0f);
+            lightObj.transform.rotation = Quaternion.Euler(28f, -22f, 0f);
 
-            if (RenderSettings.ambientLight.grayscale < 0.32f)
+            if (RenderSettings.ambientLight.grayscale < 0.12f)
             {
-                RenderSettings.ambientLight = new Color(0.38f, 0.40f, 0.37f, 1f);
+                RenderSettings.ambientLight = new Color(0.14f, 0.15f, 0.14f, 1f);
             }
 
-            ModLogger.Info("인게임 3D 카툰 조명(Directional + Ambient 보정) 생성 완료.");
+            ModLogger.Info("인게임 3D 카툰 조명(밸런스 보정) 생성 완료.");
         }
 
         private static string GetGameObjectPath(Transform t)
