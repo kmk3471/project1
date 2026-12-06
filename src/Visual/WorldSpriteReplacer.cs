@@ -152,6 +152,8 @@ namespace LobotomyUIRemake
                 {
                     WriteSortedDumpFile(scene.name);
                 }
+
+                Door3DReplacer.ScanScene(scene);
             }
             catch (Exception ex)
             {

@@ -36,6 +36,8 @@ $csFiles = Get-ChildItem (Join-Path $ProjectDir "src") -Recurse -Filter "*.cs" |
     "/reference:$ManagedDir\0Harmony.dll" `
     "/reference:$ManagedDir\Assembly-CSharp.dll" `
     "/reference:$ManagedDir\UnityEngine.dll" `
+    "/reference:$ManagedDir\UnityEngine.AnimationModule.dll" `
+    "/reference:$ManagedDir\UnityEngine.AssetBundleModule.dll" `
     "/reference:$ManagedDir\UnityEngine.CoreModule.dll" `
     "/reference:$ManagedDir\UnityEngine.ImageConversionModule.dll" `
     "/reference:$ManagedDir\UnityEngine.UI.dll" `

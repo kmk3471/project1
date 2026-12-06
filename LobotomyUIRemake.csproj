@@ -46,6 +46,14 @@
       <HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath>
       <Private>False</Private>
     </Reference>
+    <Reference Include="UnityEngine.AnimationModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.AnimationModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AssetBundleModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.AssetBundleModule.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
     <Reference Include="UnityEngine.CoreModule">
       <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
       <Private>False</Private>
@@ -68,6 +76,7 @@
     <Compile Include="src\Core\Harmony_Patch.cs" />
     <Compile Include="src\Core\ModConfig.cs" />
     <Compile Include="src\Core\ModLogger.cs" />
+    <Compile Include="src\Visual\Door3DReplacer.cs" />
     <Compile Include="src\Visual\UIReplacer.cs" />
     <Compile Include="src\Visual\WorldSpriteReplacer.cs" />
     <Compile Include="src\Visual\Title\TitleButtonManager.cs" />

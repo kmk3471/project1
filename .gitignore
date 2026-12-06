@@ -12,10 +12,11 @@ dumped_sprites.txt
 dumped_world_sprites.txt
 mod_log.txt
 
-# Temporary test PNGs & custom UI/World images
+# Temporary test PNGs & custom UI/World images & binary bundles
 CustomUI/*.png
 CustomWorld/*.png
 CustomWorld/**/*.png
+CustomWorld/Bundles/
 
 # Extracted reference original sprites (copyright protection)
 _ReferenceOriginals/
